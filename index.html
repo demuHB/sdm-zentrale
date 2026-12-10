@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schlag den Mulert – Showsteuerung</title>
+<link rel="icon" href="assets/logo.png">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header id="topbar">
+  <img src="assets/logo.png" alt="Schlag den Mulert" class="brand">
+  <nav>
+    <button class="tab active" data-view="scoreboard">Scoreboard</button>
+    <button class="tab" data-view="games">Spielauswahl</button>
+    <button class="tab" data-view="settings">Einstellungen</button>
+  </nav>
+  <div class="spacer"></div>
+  <button id="btnDisplay" class="ghost" title="Zweites Fenster nur mit der Anzeige – z. B. für Beamer/TV. Bedienung bleibt in diesem Fenster.">🖥 Zuschauerfenster</button>
+  <button id="btnPresent" class="ghost" title="Präsentationsmodus (P)">⤢ Präsentationsmodus</button>
+</header>
+
+<main>
+  <!-- ===================== SCOREBOARD ===================== -->
+  <section id="view-scoreboard" class="view active">
+    <div class="stage-wrap" id="sbWrap">
+      <div class="stage" id="sbStage">
+        <div class="board">
+          <div class="top-tiles" id="topTiles"></div>
+
+          <div class="player p0" data-player="0">
+            <div class="pname" id="name0">Dennis</div>
+            <div class="scorebox" id="score0"><span class="num"></span></div>
+            <div class="badge" id="badge0"></div>
+            <div class="wins" id="wins0"></div>
+          </div>
+          <div class="player p1" data-player="1">
+            <div class="pname" id="name1">Daniel</div>
+            <div class="scorebox" id="score1"><span class="num"></span></div>
+            <div class="badge" id="badge1"></div>
+            <div class="wins" id="wins1"></div>
+          </div>
+
+          <!-- Tortendiagramm -->
+          <div class="pie-overlay" id="pieOverlay">
+            <div class="pie-group">
+              <div class="pie-panel">
+                <div class="pie-title">Nach <span class="pie-n" id="pieN">0</span> <span id="pieWord">Spielen</span></div>
+                <svg id="pieSvg" viewBox="-300 -300 600 600"></svg>
+              </div>
+              <div class="pie-side">
+                <div class="pie-card"><div class="lbl">Gespielte<br>Punkte</div><div class="val" id="piePlayed">0</div></div>
+                <div class="pie-card"><div class="lbl">Offene<br>Punkte</div><div class="val" id="pieOpen">210</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls" id="sbControls">
+      <button class="win-btn" id="win0">◀ <span class="n">Dennis</span> gewinnt <span class="g">Spiel 1</span><kbd>←</kbd></button>
+      <div class="ctl-mid">
+        <div class="status" id="sbStatus">Spiel 1</div>
+        <div class="ctl-row">
+          <button id="btnUndo" title="Letztes Spiel rückgängig (Backspace)">↶ Rückgängig</button>
+          <button id="btnPie" title="Punkteverteilung ein/aus (D)">◔ Punkteverteilung</button>
+          <button id="btnDraw2" title="Nächstes Spiel auslosen (S)">🎲 Auslosen</button>
+        </div>
+      </div>
+      <button class="win-btn right" id="win1"><kbd>→</kbd><span class="n">Daniel</span> gewinnt <span class="g">Spiel 1</span> ▶</button>
+    </div>
+  </section>
+
+  <!-- ===================== SPIELAUSWAHL ===================== -->
+  <section id="view-games" class="view">
+    <div class="page">
+      <div class="card draw-card">
+        <div>
+          <div class="eyebrow">Als nächstes</div>
+          <h2 id="drawHeading">Spiel 1</h2>
+          <div class="muted" id="drawCurrent">Noch kein Spiel ausgelost.</div>
+        </div>
+        <div class="draw-actions">
+          <button class="primary big" id="btnDraw">🎲 Spiel 1 auslosen</button>
+          <button id="btnReplay" disabled>▶ Animation erneut zeigen</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Spiele-Pool <span class="muted" id="poolInfo"></span></h3>
+          <div class="row-gap">
+            <button id="btnExport" class="small">Export</button>
+            <label class="small btnlike">Import<input type="file" id="fileImport" accept=".json,.txt" hidden></label>
+            <button id="btnResetDraws" class="small">Auslosungen zurücksetzen</button>
+          </div>
+        </div>
+        <form id="addForm" class="add-row">
+          <input id="addName" type="text" placeholder="Neues Spiel, z. B. Rocket League" autocomplete="off">
+          <button class="primary" type="submit">Hinzufügen</button>
+        </form>
+        <details class="bulk">
+          <summary>Mehrere Spiele auf einmal einfügen</summary>
+          <textarea id="bulkText" rows="6" placeholder="Ein Spiel pro Zeile"></textarea>
+          <button id="btnBulk" class="small">Alle hinzufügen</button>
+        </details>
+        <ul id="gameList" class="game-list"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== EINSTELLUNGEN ===================== -->
+  <section id="view-settings" class="view">
+    <div class="page">
+      <div class="card">
+        <h3>Kontrahenten</h3>
+        <div class="grid2">
+          <label>Links<input id="setName0" type="text"></label>
+          <label>Rechts<input id="setName1" type="text"></label>
+        </div>
+        <button id="btnSwap" class="small">⇄ Seiten tauschen</button>
+      </div>
+      <div class="card">
+        <h3>Spiel-Animation</h3>
+        <div class="grid2">
+          <label>Hintergrund
+            <select id="setBg">
+              <option value="dark">Dunkel</option>
+              <option value="white">Weiß (wie im Video)</option>
+              <option value="green">Greenscreen</option>
+              <option value="transparent">Transparent (OBS Browserquelle)</option>
+            </select>
+          </label>
+          <label>Lautstärke <input id="setVol" type="range" min="0" max="1" step="0.05"></label>
+          <label>Ende der Animation
+            <select id="setEnd">
+              <option value="zoom">Wie im Video: Zoom in die Kamera, dann zurück</option>
+              <option value="hold">Spielname stehen lassen (weiter mit Klick/Leertaste)</option>
+            </select>
+          </label>
+        </div>
+        <button id="btnTestIntro" class="small">▶ Animation testen</button>
+      </div>
+      <div class="card">
+        <h3>Show</h3>
+        <p class="muted">Der Spielstand wird automatisch im Browser gespeichert und übersteht ein Neuladen der Seite.</p>
+        <div class="row-gap">
+          <button id="btnResetShow" class="danger">Neue Show starten (Punkte &amp; Auslosungen löschen)</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Tastenkürzel</h3>
+        <table class="keys">
+          <tr><td><kbd>←</kbd> / <kbd>1</kbd></td><td>Linker Kandidat gewinnt das aktuelle Spiel</td></tr>
+          <tr><td><kbd>→</kbd> / <kbd>2</kbd></td><td>Rechter Kandidat gewinnt das aktuelle Spiel</td></tr>
+          <tr><td><kbd>Backspace</kbd></td><td>Letztes Spiel rückgängig</td></tr>
+          <tr><td><kbd>D</kbd></td><td>Punkteverteilung (Tortendiagramm) ein/aus</td></tr>
+          <tr><td><kbd>S</kbd></td><td>Nächstes Spiel auslosen</td></tr>
+          <tr><td><kbd>P</kbd></td><td>Präsentationsmodus (Vollbild, ohne Bedienelemente)</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Animation überspringen / Präsentationsmodus verlassen</td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ===================== SPIEL-ANIMATION ===================== -->
+<div id="intro" class="intro bg-dark" hidden>
+  <div class="stage" id="introStage">
+    <div id="emblem">
+      <div id="wob">
+        <img id="laurelL" class="c" src="assets/laurel-left.png" alt="">
+        <img id="laurelR" class="c" src="assets/laurel-right.png" alt="">
+        <div id="ring" class="c"></div>
+        <div id="pill" class="c"></div>
+        <div id="flash" class="c"></div>
+        <div id="t1" class="c itext"></div>
+        <div id="t2" class="c itext"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="displayGate" hidden>
+  <img src="assets/logo.png" alt="">
+  <div>Einmal klicken, um Ton &amp; Vollbild zu aktivieren</div>
+</div>
+
+<div id="toast"></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
