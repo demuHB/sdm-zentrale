@@ -1,9 +1,9 @@
-# Schlag den Mulert – Showsteuerung
+# SDM Zentrale – Showsteuerung für „Schlag den Mulert“
 
 Browser-App für unsere Show **„Schlag den Mulert“** (angelehnt an „Schlag den Raab“, mit 20 Spielen).
 Reines HTML/CSS/JavaScript – keine Installation, kein Server, keine Internetverbindung nötig.
 
-**Live:** https://demuhb.github.io/schlag-den-mulert/
+**Live:** https://demuhb.github.io/sdm-zentrale/
 
 ## Funktionen
 
