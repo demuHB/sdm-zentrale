@@ -1,5 +1,5 @@
 /* =========================================================
-   Schlag den Mulert – Showsteuerung
+   SDM Zentrale – Showsteuerung für „Schlag den Mulert“
    Reines HTML/CSS/JS, keine Abhängigkeiten.
    ========================================================= */
 (() => {
@@ -8,6 +8,7 @@
 const GAMES = 20;
 const TOTAL = GAMES * (GAMES + 1) / 2;            // 210
 const STORE_KEY = 'sdm.state.v1';
+const STECHEN = 'S';                              // Schlüssel für das Stechen
 const IS_DISPLAY = new URLSearchParams(location.search).has('display');
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -20,10 +21,14 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const defaultState = () => ({
   names: ['Dennis', 'Daniel'],
   results: [],          // Gewinner (0|1) für Spiel 1, 2, 3 … in Reihenfolge
-  pool: [],             // {id, name, active}
-  drawn: {},            // Spielnummer -> Spiel-ID
-  settings: { bg: 'white', vol: 0.9, introEnd: 'zoom' },
+  tiebreak: null,       // Gewinner des Stechens (0|1) oder null
+  pool: [],             // {id, name, active, weight, fixed, notes}
+  drawn: {},            // Spielnummer (bzw. 'S') -> Spiel-ID
+  mbDone: {},           // Spielnummer -> Matchball bereits angekündigt
+  lastIntro: null,      // zuletzt gezeigte Animation {t1, t2}
+  settings: { bg: 'dark', vol: 0.9, introEnd: 'zoom', v: 2 },
   pie: false,
+  info: false,
 });
 
 let state = load();
@@ -33,10 +38,24 @@ function load() {
     const s = JSON.parse(localStorage.getItem(STORE_KEY));
     if (s) {
       const d = defaultState();
-      return { ...d, ...s, settings: { ...d.settings, ...(s.settings || {}) } };
+      const st = { ...d, ...s, settings: { ...d.settings, ...(s.settings || {}) } };
+      // Migration: ab Version 2 ist der dunkle Hintergrund Standard
+      if (!s.settings || !s.settings.v) { st.settings.bg = 'dark'; st.settings.v = 2; }
+      st.pool = (st.pool || []).map(normGame);
+      return st;
     }
   } catch (e) { /* ignore */ }
   return defaultState();
+}
+function normGame(g) {
+  return {
+    id: g.id || uid(),
+    name: String(g.name || '').trim(),
+    active: g.active !== false,
+    weight: Number.isFinite(+g.weight) && g.weight !== '' && g.weight !== null ? Math.max(0, +g.weight) : 1,
+    fixed: g.fixed === undefined || g.fixed === null || g.fixed === '' ? '' : String(g.fixed),
+    notes: g.notes || '',
+  };
 }
 function save() {
   localStorage.setItem(STORE_KEY, JSON.stringify(state));
@@ -54,7 +73,7 @@ if (bc) {
       case 'state': state = load(); renderAll(); break;
       case 'hello': if (!IS_DISPLAY) bc.postMessage({ type: 'state' }); break;
       case 'alive': displayAlive = Date.now(); break;
-      case 'intro': if (IS_DISPLAY) Intro.play(data.gameNo, data.name, { sound: true }); break;
+      case 'intro': if (IS_DISPLAY) Intro.play(data.spec, { sound: true }); break;
       case 'introCmd': if (IS_DISPLAY) Intro.command(data.cmd); break;
     }
   };
@@ -76,23 +95,28 @@ function scores(results = state.results) {
 function analysis() {
   const played = state.results.length;
   const s = scores();
-  const next = played + 1;
   const playedPts = played * (played + 1) / 2;
   const open = TOTAL - playedPts;
   let winner = null;
   if (s[0] > s[1] + open) winner = 0;
   else if (s[1] > s[0] + open) winner = 1;
   const tie = played === GAMES && s[0] === s[1];
-  const finished = winner !== null || played >= GAMES;
+  const stechen = tie && state.tiebreak === null;          // Stechen steht an
+  if (tie && state.tiebreak !== null) winner = state.tiebreak;
+  const finished = winner !== null || (played >= GAMES && !stechen);
+  const next = stechen ? STECHEN : played + 1;              // Schlüssel des nächsten Spiels
   const matchball = [false, false];
-  if (!finished) {
+  if (!finished && !stechen) {
     for (const p of [0, 1]) {
       const o = 1 - p;
       if (s[p] + next > s[o] + (open - next)) matchball[p] = true;
     }
   }
-  return { played, s, next, playedPts, open, winner, tie, finished, matchball };
+  const mbPending = (matchball[0] || matchball[1]) && !state.mbDone[next] && !state.drawn[next];
+  return { played, s, next, playedPts, open, winner, tie, stechen, finished, matchball, mbPending };
 }
+const gameLabel = key => key === STECHEN ? 'Stechen' : `Spiel ${key}`;
+const pointsLabel = key => key === STECHEN ? 'entscheidet die Show' : `${key} ${key === 1 ? 'Punkt' : 'Punkte'}`;
 
 /* ---------------------------------------------------------
    Stage-Skalierung
@@ -153,8 +177,7 @@ function renderBoard() {
   for (const p of [0, 1]) {
     $('#name' + p).textContent = state.names[p];
     fitName($('#name' + p));
-    const num = $('#score' + p + ' .num');
-    num.innerHTML = scoreHTML(a.s[p]);
+    $('#score' + p + ' .num').innerHTML = scoreHTML(a.s[p]);
     if (a.s[p] !== prevScores[p]) {
       const box = $('#score' + p);
       box.classList.remove('bump'); void box.offsetWidth; box.classList.add('bump');
@@ -171,7 +194,7 @@ function renderBoard() {
       if (on && i >= prevLen) { t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop'); }
     }
   }
-  // Matchball / Sieg
+  // Matchball / Stechen / Sieg
   for (const p of [0, 1]) {
     const pl = $(`.player.p${p}`);
     const badge = $('#badge' + p);
@@ -179,7 +202,7 @@ function renderBoard() {
     pl.classList.toggle('winner', a.winner === p);
     let html = '';
     if (a.winner === p) html = '🏆 SIEG';
-    else if (a.tie) html = 'GLEICHSTAND';
+    else if (a.stechen) html = 'STECHEN';
     else if (a.matchball[p]) html = 'MATCHBALL';
     if (html) badge.innerHTML = html;
     badge.classList.toggle('show', !!html);
@@ -189,13 +212,9 @@ function renderBoard() {
 
 function fitName(el) {
   el.style.fontSize = '';
-  el.style.lineHeight = '';
   const max = 500;
   const w = el.scrollWidth;
-  if (w > max) {
-    const k = max / w;
-    el.style.fontSize = (128 * k) + 'px';
-  }
+  if (w > max) el.style.fontSize = (128 * max / w) + 'px';
 }
 
 /* ---------------------------------------------------------
@@ -223,7 +242,6 @@ function renderPie() {
     path.setAttribute('stroke-width', '3');
     path.setAttribute('stroke-linejoin', 'round');
     svg.appendChild(path);
-    // Beschriftung
     const mid = ang + span / 2;
     const lr = R * 0.86;
     const fs = Math.max(11, Math.min(30, lr * span * 0.85));
@@ -250,31 +268,75 @@ function renderPie() {
 }
 
 /* ---------------------------------------------------------
+   Spiel-Infos (Anmerkungen) auf dem Scoreboard
+   --------------------------------------------------------- */
+function currentGame() {
+  const a = analysis();
+  if (a.finished) return null;
+  const g = gameById(state.drawn[a.next]);
+  return g ? { key: a.next, game: g } : null;
+}
+function renderInfo() {
+  const cur = currentGame();
+  if (!cur && state.info) state.info = false;
+  const btn = $('#btnInfo');
+  btn.disabled = !cur;
+  btn.classList.toggle('primary', !!state.info);
+  btn.title = cur ? `Anmerkungen zu „${cur.game.name}“ ein/aus (I)` : 'Erst ein Spiel auslosen';
+  if (cur) {
+    $('#infoNo').innerHTML = cur.key === STECHEN
+      ? '<span class="pie-n">Stechen</span>'
+      : `Spiel <span class="pie-n">${cur.key}</span>`;
+    $('#infoName').textContent = cur.game.name;
+    const txt = cur.game.notes.trim();
+    const box = $('#infoText');
+    box.classList.toggle('empty', !txt);
+    box.textContent = txt || 'Keine Anmerkungen eingetragen.';
+    // Schriftgröße nach Textmenge
+    const len = txt.length;
+    box.style.fontSize = (len < 120 ? 40 : len < 300 ? 34 : len < 600 ? 28 : len < 1000 ? 23 : 19) + 'px';
+  }
+  $('#infoOverlay').classList.toggle('show', !!state.info && !!cur);
+}
+
+/* ---------------------------------------------------------
    Steuerleiste
    --------------------------------------------------------- */
 function gameById(id) { return state.pool.find(g => g.id === id); }
-function drawnName(n) { const g = gameById(state.drawn[n]); return g ? g.name : null; }
+function drawnName(key) { const g = gameById(state.drawn[key]); return g ? g.name : null; }
+
+function drawButtonSpec(a) {
+  if (a.finished) return { text: '🎲 Auslosen', cls: '', disabled: true };
+  if (a.mbPending) return { text: '🔥 Matchball', cls: 'mb-btn', disabled: false };
+  if (a.stechen) return { text: `🎲 Stechen ${state.drawn[STECHEN] ? 'neu ' : ''}auslosen`, cls: 'primary', disabled: false };
+  return { text: `🎲 Spiel ${a.next} ${state.drawn[a.next] ? 'neu ' : ''}auslosen`, cls: state.drawn[a.next] ? '' : 'primary', disabled: false };
+}
 
 function renderControls() {
   const a = analysis();
   for (const p of [0, 1]) {
     const b = $('#win' + p);
     $('.n', b).textContent = state.names[p];
-    $('.g', b).textContent = a.finished ? '' : `Spiel ${a.next}`;
+    $('.g', b).textContent = a.finished ? '' : gameLabel(a.next);
     b.disabled = a.finished;
   }
   $('#btnUndo').disabled = a.played === 0;
   let st;
-  if (a.winner !== null) st = `<span class="mb">🏆 ${esc(state.names[a.winner])} gewinnt die Show mit ${a.s[a.winner]} : ${a.s[1 - a.winner]}!</span>`;
-  else if (a.tie) st = `<span class="mb">Gleichstand ${a.s[0]} : ${a.s[1]} – Stechen!</span>`;
+  if (a.winner !== null) st = `<span class="mb">🏆 ${esc(state.names[a.winner])} gewinnt die Show${state.tiebreak !== null ? ' im Stechen' : ''} mit ${a.s[a.winner]} : ${a.s[1 - a.winner]}!</span>`;
   else {
     const nm = drawnName(a.next);
-    st = `<b>Spiel ${a.next}</b>${nm ? ' · ' + esc(nm) : ''} · ${a.next} ${a.next === 1 ? 'Punkt' : 'Punkte'}`;
+    st = `<b>${gameLabel(a.next)}</b>${nm ? ' · ' + esc(nm) : ''} · ${pointsLabel(a.next)}`;
+    if (a.stechen) st = `<span class="mb">Gleichstand ${a.s[0]} : ${a.s[1]}</span> · ` + st;
     const mb = [0, 1].filter(p => a.matchball[p]).map(p => state.names[p]);
     if (mb.length) st += ` · <span class="mb">Matchball ${esc(mb.join(' & '))}</span>`;
   }
   $('#sbStatus').innerHTML = st;
-  $('#btnDraw2').disabled = a.finished;
+  const spec = drawButtonSpec(a);
+  const b2 = $('#btnDraw2');
+  b2.textContent = spec.text.replace(/ Spiel \d+| Stechen/, ' ').replace(/\s+/g, ' ').replace('neu auslosen', 'Neu auslosen').replace('🎲 auslosen', '🎲 Auslosen');
+  if (a.mbPending) b2.textContent = '🔥 Matchball';
+  b2.disabled = spec.disabled;
+  b2.className = spec.cls;
 }
 
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -284,36 +346,99 @@ function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
    --------------------------------------------------------- */
 function usedMap() {
   const m = {};
-  for (const [n, id] of Object.entries(state.drawn)) m[id] = +n;
+  for (const [n, id] of Object.entries(state.drawn)) m[id] = n;
   return m;
 }
 
+// Kandidaten + Wahrscheinlichkeiten für die nächste Auslosung
+function drawPlan(key) {
+  const used = usedMap();
+  const free = state.pool.filter(g => !used[g.id]);
+  const fixed = free.filter(g => g.fixed === String(key));
+  if (fixed.length) return { fixed: fixed[0], cands: [], total: 0, conflict: fixed.length > 1 ? fixed : null };
+  const cands = free.filter(g => g.active && !g.fixed && g.weight > 0);
+  const total = cands.reduce((s, g) => s + g.weight, 0);
+  return { fixed: null, cands, total };
+}
+function chanceOf(g, plan) {
+  if (plan.fixed) return plan.fixed === g ? 1 : 0;
+  if (!plan.total || !plan.cands.includes(g)) return 0;
+  return g.weight / plan.total;
+}
+
+function fixedOptions(sel) {
+  let h = `<option value="">—</option>`;
+  for (let i = 1; i <= GAMES; i++) h += `<option value="${i}" ${sel === String(i) ? 'selected' : ''}>Spiel ${i}</option>`;
+  h += `<option value="${STECHEN}" ${sel === STECHEN ? 'selected' : ''}>Stechen</option>`;
+  return h;
+}
+
+const openNotes = new Set();
 function renderGames() {
   const a = analysis();
   const used = usedMap();
+  const plan = a.finished ? null : drawPlan(a.next);
   const list = $('#gameList');
+  // Fokus im Notizfeld beim Neuaufbau erhalten
+  const focusId = document.activeElement && document.activeElement.closest && document.activeElement.closest('li[data-id]');
+  const focusSel = focusId ? { id: focusId.dataset.id, cls: document.activeElement.className, pos: document.activeElement.selectionStart } : null;
   list.innerHTML = '';
-  const avail = state.pool.filter(g => g.active && !used[g.id]).length;
-  $('#poolInfo').textContent = `· ${state.pool.length} Spiele, ${avail} im Topf`;
-  if (!state.pool.length) {
-    list.innerHTML = '<li class="empty">Noch keine Spiele eingetragen.</li>';
-  }
+  const avail = state.pool.filter(g => !used[g.id] && (g.fixed || (g.active && g.weight > 0))).length;
+  $('#poolInfo').textContent = `· ${state.pool.length} Spiele, ${avail} verfügbar`;
+  if (!state.pool.length) list.innerHTML = '<li class="empty">Noch keine Spiele eingetragen.</li>';
+
+  // Doppelte Festlegungen erkennen
+  const fixCount = {};
+  state.pool.forEach(g => { if (g.fixed && !used[g.id]) fixCount[g.fixed] = (fixCount[g.fixed] || 0) + 1; });
+
   state.pool.forEach(g => {
     const li = document.createElement('li');
-    if (used[g.id]) li.classList.add('used');
-    if (!g.active) li.classList.add('inactive');
+    li.dataset.id = g.id;
+    const u = used[g.id];
+    if (u) li.classList.add('used');
+    if (!g.active && !g.fixed) li.classList.add('inactive');
+    const ch = plan && !u ? chanceOf(g, plan) : 0;
+    const pct = ch ? (ch >= 0.995 ? '100 %' : ch < 0.001 ? '<0,1 %' : (ch * 100).toFixed(ch < 0.1 ? 1 : 0).replace('.', ',') + ' %') : '–';
+    const hasNotes = !!g.notes.trim();
+    const conflict = g.fixed && !u && fixCount[g.fixed] > 1;
     li.innerHTML = `
-      ${used[g.id] ? `<span class="tag">Spiel ${used[g.id]}</span>` : ''}
-      <input class="gname" type="text" value="${esc(g.name)}">
-      <label class="chk" title="Nimmt an der Auslosung teil"><input type="checkbox" ${g.active ? 'checked' : ''}> im Topf</label>
-      ${used[g.id]
+      <div class="grow">
+        ${u ? `<span class="tag">${gameLabel(u)}</span>` : ''}
+        <input class="gname" type="text" value="${esc(g.name)}" title="Name ändern">
+      </div>
+      <label class="fld" title="Gewicht für die Zufallsauslosung (1 = normal, 2 = doppelt so wahrscheinlich, 0 = nie zufällig)">
+        Gewicht <input class="gweight" type="number" min="0" step="0.5" value="${g.weight}" ${g.fixed ? 'disabled' : ''}>
+      </label>
+      <label class="fld ${conflict ? 'conflict' : ''}" title="${conflict ? 'Achtung: mehrere Spiele sind auf diese Nummer festgelegt!' : 'Spiel fest auf eine Spielnummer legen'}">
+        Fest auf <select class="gfixed">${fixedOptions(g.fixed)}</select>
+      </label>
+      <span class="chance ${ch >= 0.995 ? 'sure' : ''}" title="Chance bei der nächsten Auslosung">${pct}</span>
+      <label class="chk" title="Nimmt an der Zufallsauslosung teil"><input type="checkbox" ${g.active ? 'checked' : ''} ${g.fixed ? 'disabled' : ''}> im Topf</label>
+      <button class="small notes-btn ${hasNotes ? 'has' : ''} ${openNotes.has(g.id) ? 'open' : ''}" data-act="notes" title="Anmerkungen (Regeln, Technik …)">📝${hasNotes ? '' : ' +'}</button>
+      ${u
         ? `<button class="small" data-act="release" title="Zurück in den Topf">↺</button>`
-        : `<button class="small" data-act="pick" title="Ohne Zufall als Spiel ${a.next} präsentieren" ${a.finished ? 'disabled' : ''}>▶</button>`}
-      <button class="small" data-act="del" title="Löschen">✕</button>`;
-    $('.gname', li).addEventListener('change', e => {
-      g.name = e.target.value.trim() || g.name; save(); renderAll();
+        : `<button class="small" data-act="pick" title="Ohne Zufall als ${a.finished ? 'nächstes Spiel' : gameLabel(a.next)} präsentieren" ${a.finished ? 'disabled' : ''}>▶</button>`}
+      <button class="small" data-act="del" title="Löschen">✕</button>
+      ${openNotes.has(g.id) ? `<textarea class="gnotes" rows="4" placeholder="Regeln, Ablauf, technische Notizen … (wird auf dem Scoreboard über „📝 Infos“ angezeigt)">${esc(g.notes)}</textarea>` : ''}`;
+
+    $('.gname', li).addEventListener('change', e => { g.name = e.target.value.trim() || g.name; save(); renderAll(); });
+    $('.gweight', li).addEventListener('change', e => {
+      const v = parseFloat(String(e.target.value).replace(',', '.'));
+      g.weight = Number.isFinite(v) ? Math.max(0, v) : 1; save(); renderAll();
     });
+    $('.gfixed', li).addEventListener('change', e => { g.fixed = e.target.value; save(); renderAll(); });
     $('.chk input', li).addEventListener('change', e => { g.active = e.target.checked; save(); renderAll(); });
+    const ta = $('.gnotes', li);
+    if (ta) {
+      ta.addEventListener('input', e => {
+        g.notes = e.target.value;
+        localStorage.setItem(STORE_KEY, JSON.stringify(state));
+        const nb = $('.notes-btn', li);
+        nb.classList.toggle('has', !!g.notes.trim());
+        nb.textContent = g.notes.trim() ? '📝' : '📝 +';
+        clearTimeout(ta._t); ta._t = setTimeout(() => { save(); renderInfo(); }, 400);
+      });
+    }
     li.addEventListener('click', e => {
       const act = e.target.dataset && e.target.dataset.act;
       if (act === 'del') {
@@ -325,67 +450,103 @@ function renderGames() {
         for (const [n, id] of Object.entries(state.drawn)) if (id === g.id) delete state.drawn[n];
         save(); renderAll();
       } else if (act === 'pick') {
+        if (analysis().mbPending) { toast('Zuerst den Matchball ankündigen (Button „🔥 Matchball“).'); return; }
         assignAndPresent(g);
+      } else if (act === 'notes') {
+        openNotes.has(g.id) ? openNotes.delete(g.id) : openNotes.add(g.id);
+        renderGames();
+        const t = $(`li[data-id="${g.id}"] .gnotes`); t && t.focus();
       }
     });
     list.appendChild(li);
   });
+  if (focusSel) {
+    const el = $(`li[data-id="${focusSel.id}"] .${focusSel.cls.split(' ')[0]}`);
+    if (el) { el.focus(); try { el.setSelectionRange(focusSel.pos, focusSel.pos); } catch (e) { /* */ } }
+  }
 
   // Kopfbereich
-  const nm = drawnName(a.next);
-  $('#drawHeading').textContent = a.finished ? 'Show beendet' : `Spiel ${a.next}`;
-  $('#drawCurrent').innerHTML = a.finished
-    ? 'Alle Spiele entschieden.'
-    : nm ? `Ausgelost: <span class="current-name">${esc(nm)}</span>` : 'Noch kein Spiel ausgelost.';
+  const nm = a.finished ? null : drawnName(a.next);
+  $('#drawHeading').textContent = a.finished ? 'Show beendet' : gameLabel(a.next);
+  let cur;
+  if (a.finished) cur = 'Alle Spiele entschieden.';
+  else if (a.mbPending) cur = '<span class="current-name">Matchball!</span> Erst den Matchball ankündigen, dann auslosen.';
+  else if (nm) cur = `Ausgelost: <span class="current-name">${esc(nm)}</span>`;
+  else if (plan && plan.fixed) cur = `Fest eingeplant: <span class="current-name">${esc(plan.fixed.name)}</span>`;
+  else if (plan && !plan.cands.length) cur = '<span class="warn">Kein Spiel verfügbar – bitte Spiele eintragen oder in den Topf legen.</span>';
+  else cur = 'Noch kein Spiel ausgelost.';
+  if (plan && plan.conflict) cur += `<br><span class="warn">Achtung: ${plan.conflict.length} Spiele sind auf ${gameLabel(a.next)} festgelegt – es wird „${esc(plan.fixed.name)}“ genommen.</span>`;
+  $('#drawCurrent').innerHTML = cur;
+  const spec = drawButtonSpec(a);
   const bd = $('#btnDraw');
-  bd.textContent = `🎲 Spiel ${a.next} ${nm ? 'neu ' : ''}auslosen`;
-  bd.disabled = a.finished;
-  $('#btnReplay').disabled = !nm || a.finished;
+  bd.textContent = spec.text;
+  bd.disabled = spec.disabled;
+  bd.className = 'big ' + (spec.cls || 'primary');
+  $('#btnReplay').disabled = !state.lastIntro;
 }
 
-function addGames(names) {
+function addGames(items) {
   const existing = new Set(state.pool.map(g => g.name.toLowerCase()));
   let n = 0;
-  names.map(s => s.trim()).filter(Boolean).forEach(name => {
-    if (existing.has(name.toLowerCase())) return;
-    existing.add(name.toLowerCase());
-    state.pool.push({ id: uid(), name, active: true });
+  items.forEach(it => {
+    const g = normGame(typeof it === 'string' ? { name: it } : it);
+    if (!g.name || existing.has(g.name.toLowerCase())) return;
+    existing.add(g.name.toLowerCase());
+    g.id = uid();
+    state.pool.push(g);
     n++;
   });
   save(); renderAll();
   return n;
 }
 
-function randomInt(n) {
+function randomFloat() {
   const a = new Uint32Array(1); crypto.getRandomValues(a);
-  return a[0] % n;
+  return a[0] / 4294967296;
 }
 
 function drawGame() {
   const a = analysis();
   if (a.finished) return;
-  const used = usedMap();
+  if (a.mbPending) { announceMatchball(); return; }
   if (state.drawn[a.next]) {
-    if (!confirm(`Für Spiel ${a.next} wurde bereits „${drawnName(a.next)}“ ausgelost.\nNeu auslosen? (Das alte Spiel kommt zurück in den Topf.)`)) return;
+    if (!confirm(`Für ${gameLabel(a.next)} wurde bereits „${drawnName(a.next)}“ ausgelost.\nNeu auslosen? (Das alte Spiel kommt zurück in den Topf.)`)) return;
     delete state.drawn[a.next];
   }
-  const cands = state.pool.filter(g => g.active && !usedMap()[g.id]);
-  if (!cands.length) { toast('Keine Spiele mehr im Topf – bitte unter „Spielauswahl“ welche eintragen.'); switchView('games'); return; }
-  assignAndPresent(cands[randomInt(cands.length)]);
+  const plan = drawPlan(a.next);
+  let pick = plan.fixed;
+  if (!pick) {
+    if (!plan.cands.length) { toast('Keine Spiele mehr im Topf – bitte unter „Spielauswahl“ welche eintragen.'); switchView('games'); return; }
+    let r = randomFloat() * plan.total;
+    pick = plan.cands[plan.cands.length - 1];
+    for (const g of plan.cands) { r -= g.weight; if (r < 0) { pick = g; break; } }
+  }
+  assignAndPresent(pick);
+}
+
+function announceMatchball() {
+  const a = analysis();
+  state.mbDone[a.next] = true;
+  state.pie = false; state.info = false;
+  save(); renderAll();
+  present({ t1: 'MATCHBALL', t2: 'MATCHBALL' });
 }
 
 function assignAndPresent(g) {
   const a = analysis();
   if (a.finished) return;
   state.drawn[a.next] = g.id;
+  state.pie = false; state.info = false;
   save(); renderAll();
-  present(a.next, g.name);
+  present({ t1: a.next === STECHEN ? 'STECHEN' : `SPIEL ${a.next}`, t2: g.name });
 }
 
-function present(gameNo, name) {
+function present(spec) {
+  state.lastIntro = spec;
+  save(); renderGames();
   const remote = displayConnected();
-  if (bc) bc.postMessage({ type: 'intro', gameNo, name });
-  Intro.play(gameNo, name, { sound: !remote });
+  if (bc) bc.postMessage({ type: 'intro', spec });
+  Intro.play(spec, { sound: !remote });
 }
 
 /* ---------------------------------------------------------
@@ -402,10 +563,11 @@ const Intro = (() => {
   const T = 8800;               // Gesamtdauer
   const HOLD = 7350;            // hier wird bei „stehen lassen“ angehalten
   const ZOOM_START = 7450;
+  // Dreh-Zeitpunkte (Emblem dreht sich einmal komplett um die Hochachse)
+  const F0 = 3330, F90 = 3540, F270 = 3880, F360 = 4060;
 
-  // Keyframe-Helfer: [[ms, {props}], ...]
   function kf(element, frames, easing = 'ease-in-out') {
-    const k = frames.map(([t, p]) => ({ offset: Math.min(1, t / T), easing, ...p }));
+    const k = frames.map(([t, p, e]) => ({ offset: Math.min(1, t / T), easing: e || easing, ...p }));
     if (k[0].offset !== 0) k.unshift({ ...k[0], offset: 0 });
     if (k[k.length - 1].offset !== 1) k.push({ ...k[k.length - 1], offset: 1 });
     const a = element.animate(k, { duration: T, fill: 'both' });
@@ -413,48 +575,52 @@ const Intro = (() => {
     return a;
   }
 
-  // Text in den Pill einpassen (1–3 Zeilen, möglichst groß)
+  // Text in den Pill einpassen (mehrzeilig, möglichst groß)
   const canvas = document.createElement('canvas').getContext('2d');
-  function layoutName(name) {
-    const words = name.toUpperCase().split(/\s+/).filter(Boolean);
-    const maxW = 560, maxH = 290, LH = 0.92, MAXF = 150;
+  function layoutText(text, { maxW = 560, maxH = 290, maxF = 150, maxLines = 3 } = {}) {
+    const words = text.toUpperCase().split(/\s+/).filter(Boolean);
+    const LH = 0.92;
     canvas.font = '100px "Russo One"';
-    const width = s => canvas.measureText(s).width / 100;
-    let best = { size: 0, lines: [name.toUpperCase()] };
+    const width = s => canvas.measureText(s).width / 100 + 0.12;  // + Rand für die Silberkontur
+    let best = { size: 0, lines: [words.join(' ')] };
     const tryLines = lines => {
       const w = Math.max(...lines.map(width));
-      const size = Math.min(MAXF, maxW / w, maxH / (lines.length * LH));
+      const size = Math.min(maxF, maxW / w, maxH / (lines.length * LH));
       if (size > best.size) best = { size, lines };
     };
     tryLines([words.join(' ')]);
-    for (let i = 1; i < words.length; i++) {
+    if (maxLines > 1) for (let i = 1; i < words.length; i++) {
       tryLines([words.slice(0, i).join(' '), words.slice(i).join(' ')]);
-      for (let j = i + 1; j < words.length; j++)
+      if (maxLines > 2) for (let j = i + 1; j < words.length; j++)
         tryLines([words.slice(0, i).join(' '), words.slice(i, j).join(' '), words.slice(j).join(' ')]);
     }
     return best;
   }
+  function setText(node, text, opts) {
+    const lay = layoutText(text, opts);
+    node.innerHTML = lay.lines.map(l => `<span>${esc(l)}</span>`).join('');
+    node.style.fontSize = lay.size.toFixed(1) + 'px';
+  }
 
   const tr = (o = {}) => {
-    const { x = 0, y = 0, s = 1, rx = 0, ry = 0, rz = 0 } = o;
-    return `translate(${x}px, ${y}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${s})`;
+    const { x = 0, y = 0, s = 1, rx = 0, ry = 0, rz = 0, p = 0 } = o;
+    return `${p ? `perspective(${p}px) ` : ''}translate(${x}px, ${y}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${s})`;
   };
 
-  function build(gameNo, name) {
+  function build(spec) {
     anims.forEach(a => a.cancel());
     anims = [];
-    const em = $('#emblem'), wob = $('#wob');
+    const em = $('#emblem'), wob = $('#wob'), flip = $('#flip');
     const L = $('#laurelL'), R = $('#laurelR');
     const ring = $('#ring'), pill = $('#pill'), flash = $('#flash');
     const t1 = $('#t1'), t2 = $('#t2');
 
-    t1.textContent = `SPIEL ${gameNo}`;
-    const lay = layoutName(name);
-    t2.innerHTML = lay.lines.map(l => `<span>${esc(l)}</span>`).join('');
-    t2.style.fontSize = lay.size + 'px';
+    setText(t1, spec.t1, { maxW: 640, maxH: 170, maxF: 150, maxLines: 1 });
+    setText(t2, spec.t2, { maxW: 600, maxH: 300, maxF: 150, maxLines: 3 });
 
     em.style.transformOrigin = '552px 270px';
     wob.style.transformOrigin = '552px 270px';
+    flip.style.transformOrigin = '552px 265px';
     ring.style.transformOrigin = '50% 50%';
 
     // Gesamtes Emblem: klein → groß → schrumpft → Ruhe → Zoom in die Kamera
@@ -471,20 +637,31 @@ const Intro = (() => {
       [T,    { transform: tr({ s: 4.6, y: 90 }), filter: 'blur(14px)', opacity: 0 }],
     ]);
 
-    // Wackeln / Kippen (3D)
+    // Wackeln / Kippen
     kf(wob, [
-      [0,    { transform: tr() }],
-      [1100, { transform: tr({ rz: 0 }) }],
-      [1500, { transform: tr({ rz: -2, ry: 6 }) }],
-      [2300, { transform: tr({ rz: 2, ry: -6 }) }],
-      [3000, { transform: tr({ rz: -3, ry: 10, rx: 4 }) }],
-      [3700, { transform: tr({ rz: 4, ry: -12, rx: -3 }) }],
-      [4500, { transform: tr({ rz: -4, ry: 14, rx: 5 }) }],
-      [5300, { transform: tr({ rz: 3, ry: -10, rx: -5 }) }],
-      [6100, { transform: tr({ rz: -3, ry: 12, rx: 3 }) }],
-      [6900, { transform: tr({ rz: 4, ry: -8, rx: -2 }) }],
-      [7500, { transform: tr({ rz: -5, ry: 6, rx: 4 }) }],
-      [T,    { transform: tr({ rz: -3, ry: 0 }) }],
+      [0,    { transform: tr({ p: 2000 }) }],
+      [1100, { transform: tr({ p: 2000 }) }],
+      [1500, { transform: tr({ p: 2000, rz: -2, ry: 6 }) }],
+      [2300, { transform: tr({ p: 2000, rz: 2, ry: -6 }) }],
+      [3000, { transform: tr({ p: 2000, rz: -3, ry: 8, rx: 3 }) }],
+      [F0,   { transform: tr({ p: 2000, rz: 0, ry: 0 }) }],
+      [F360, { transform: tr({ p: 2000, rz: -3, ry: 0 }) }],
+      [4500, { transform: tr({ p: 2000, rz: -4, ry: 12, rx: 5 }) }],
+      [5300, { transform: tr({ p: 2000, rz: 3, ry: -10, rx: -5 }) }],
+      [6100, { transform: tr({ p: 2000, rz: -3, ry: 12, rx: 3 }) }],
+      [6900, { transform: tr({ p: 2000, rz: 4, ry: -8, rx: -2 }) }],
+      [7500, { transform: tr({ p: 2000, rz: -5, ry: 6, rx: 4 }) }],
+      [T,    { transform: tr({ p: 2000, rz: -3 }) }],
+    ]);
+
+    // Die große Drehung: ganzes Emblem einmal um 360° (Vorderseite → gelbe Rückseite → neue Vorderseite)
+    kf(flip, [
+      [0,    { transform: tr({ p: 1400, ry: 0 }) }],
+      [F0,   { transform: tr({ p: 1400, ry: 0 }) }, 'ease-in'],
+      [F90,  { transform: tr({ p: 1400, ry: 90 }) }, 'linear'],
+      [F270, { transform: tr({ p: 1400, ry: 270 }) }, 'ease-out'],
+      [F360, { transform: tr({ p: 1400, ry: 360 }) }],
+      [T,    { transform: tr({ p: 1400, ry: 360 }) }],
     ]);
 
     // Lorbeeren: überkreuzt in der Mitte → fahren auseinander
@@ -505,19 +682,19 @@ const Intro = (() => {
       [T,   { transform: tr({ x: 0 }), opacity: 1 }],
     ], 'cubic-bezier(.3,.7,.3,1)');
 
-    // Goldener Ring: fliegt riesig herein, dreht sich (3D) und legt sich um den Schriftzug
+    // Goldener Ring: fliegt riesig herein, dreht sich und legt sich um den Schriftzug
     kf(ring, [
-      [0,    { transform: tr({ s: 3.4, ry: -55, rz: -15 }), opacity: 0 }],
-      [100,  { transform: tr({ s: 3.0, ry: -45, rz: -12 }), opacity: 1 }],
-      [300,  { transform: tr({ s: 1.9, x: 60, ry: 20, rz: -4 }), opacity: 1 }],
-      [600,  { transform: tr({ s: 1.25, x: 170, ry: 86, rz: 2 }), opacity: 1 }],
-      [850,  { transform: tr({ s: 1.05, x: 80, ry: 45, rz: 6 }), opacity: 1 }],
-      [1100, { transform: tr({ s: 1.0, ry: 0, rz: 3 }), opacity: 1 }],
-      [1350, { transform: tr({ s: 1.0, x: 60, ry: 55, rz: 0 }), opacity: 1 }],
-      [1650, { transform: tr({ s: 1.0, x: 120, ry: 84, rz: -3 }), opacity: 1 }],
-      [1950, { transform: tr({ s: 1.0, x: 20, ry: 15, rz: -1 }), opacity: 1 }],
-      [2150, { transform: tr({ s: 1.0, ry: 0 }), opacity: 1 }],
-      [T,    { transform: tr({ s: 1.0, ry: 0 }), opacity: 1 }],
+      [0,    { transform: tr({ p: 1600, s: 3.4, ry: -55, rz: -15 }), opacity: 0 }],
+      [100,  { transform: tr({ p: 1600, s: 3.0, ry: -45, rz: -12 }), opacity: 1 }],
+      [300,  { transform: tr({ p: 1600, s: 1.9, x: 60, ry: 20, rz: -4 }), opacity: 1 }],
+      [600,  { transform: tr({ p: 1600, s: 1.25, x: 170, ry: 86, rz: 2 }), opacity: 1 }],
+      [850,  { transform: tr({ p: 1600, s: 1.05, x: 80, ry: 45, rz: 6 }), opacity: 1 }],
+      [1100, { transform: tr({ p: 1600, s: 1.0, ry: 0, rz: 3 }), opacity: 1 }],
+      [1350, { transform: tr({ p: 1600, s: 1.0, x: 60, ry: 55, rz: 0 }), opacity: 1 }],
+      [1650, { transform: tr({ p: 1600, s: 1.0, x: 120, ry: 84, rz: -3 }), opacity: 1 }],
+      [1950, { transform: tr({ p: 1600, s: 1.0, x: 20, ry: 15, rz: -1 }), opacity: 1 }],
+      [2150, { transform: tr({ p: 1600, s: 1.0, ry: 0 }), opacity: 1 }],
+      [T,    { transform: tr({ p: 1600, s: 1.0, ry: 0 }), opacity: 1 }],
     ]);
 
     // Goldene Füllung wischt von links herein
@@ -528,7 +705,17 @@ const Intro = (() => {
       [T,    { clipPath: 'inset(0 0% 0 0 round 210px)', opacity: 1 }],
     ], 'cubic-bezier(.5,0,.3,1)');
 
-    // „SPIEL X“: zoomt heran (unscharf), setzt sich, verschwindet
+    // Lichtschein auf der gelben Rückseite
+    kf(flash, [
+      [0,    { opacity: 0 }],
+      [F90,  { opacity: 0 }],
+      [F90 + 60, { opacity: 0.95 }],
+      [F270 - 40, { opacity: 0.95 }],
+      [F270, { opacity: 0 }],
+      [T,    { opacity: 0 }],
+    ], 'linear');
+
+    // Vorderseite 1: „SPIEL X“ – zoomt heran, dreht mit, verschwindet bei 90° (Kante)
     kf(t1, [
       [0,    { transform: tr({ s: 0.3 }), opacity: 0, filter: 'blur(0px)' }],
       [270,  { transform: tr({ s: 0.3 }), opacity: 0, filter: 'blur(2px)' }],
@@ -536,41 +723,30 @@ const Intro = (() => {
       [470,  { transform: tr({ s: 1.35 }), opacity: 1, filter: 'blur(5px)' }],
       [600,  { transform: tr({ s: 1.12 }), opacity: 1, filter: 'blur(1px)' }],
       [760,  { transform: tr({ s: 1.0 }), opacity: 1, filter: 'blur(0px)' }],
-      [3350, { transform: tr({ s: 1.0 }), opacity: 1, filter: 'blur(0px)' }],
-      [3550, { transform: tr({ s: 0.9 }), opacity: 0, filter: 'blur(3px)' }],
-      [T,    { transform: tr({ s: 0.9 }), opacity: 0, filter: 'blur(3px)' }],
+      [F90 - 1, { transform: tr({ s: 1.0 }), opacity: 1, filter: 'blur(0px)' }, 'step-end'],
+      [F90,  { transform: tr({ s: 1.0 }), opacity: 0, filter: 'blur(0px)' }],
+      [T,    { transform: tr({ s: 1.0 }), opacity: 0, filter: 'blur(0px)' }],
     ]);
 
-    // Lichtblitz im Pill
-    kf(flash, [
-      [0,    { opacity: 0, transform: tr({ s: 0.4 }) }],
-      [3400, { opacity: 0, transform: tr({ s: 0.4 }) }],
-      [3700, { opacity: 1, transform: tr({ s: 1.0 }) }],
-      [4050, { opacity: 0, transform: tr({ s: 1.2 }) }],
-      [T,    { opacity: 0, transform: tr({ s: 1.2 }) }],
-    ]);
-
-    // Spielname
+    // Vorderseite 2: Spielname – erscheint, wenn die Vorderseite wieder kommt (270°)
     kf(t2, [
-      [0,    { transform: tr({ s: 0.5 }), opacity: 0, filter: 'blur(4px)' }],
-      [3750, { transform: tr({ s: 0.5 }), opacity: 0, filter: 'blur(4px)' }],
-      [3950, { transform: tr({ s: 1.12, rz: -3 }), opacity: 1, filter: 'blur(0px)' }],
-      [4200, { transform: tr({ s: 1.0, rz: -3 }), opacity: 1, filter: 'blur(0px)' }],
-      [T,    { transform: tr({ s: 1.0, rz: -3 }), opacity: 1, filter: 'blur(0px)' }],
+      [0,    { transform: tr({ s: 1.0, rz: -3 }), opacity: 0 }],
+      [F270 - 1, { transform: tr({ s: 1.0, rz: -3 }), opacity: 0 }, 'step-end'],
+      [F270, { transform: tr({ s: 1.0, rz: -3 }), opacity: 1 }],
+      [T,    { transform: tr({ s: 1.0, rz: -3 }), opacity: 1 }],
     ]);
 
     anims.forEach(a => a.pause());
   }
 
-  function bgClass() { return 'bg-' + (state.settings.bg || 'white'); }
+  function bgClass() { return 'bg-' + (state.settings.bg || 'dark'); }
 
-  async function play(gameNo, name, { sound = true } = {}) {
+  async function play(spec, { sound = true } = {}) {
     try { await document.fonts.load('100px "Russo One"'); } catch (e) { /* egal */ }
     el.className = 'intro ' + bgClass();
     el.hidden = false;
-    el.style.opacity = 1;
     fitAll();
-    build(gameNo, name);
+    build(spec);
     held = false;
     audio.pause();
     audio.currentTime = 0;
@@ -623,21 +799,36 @@ const Intro = (() => {
 function win(p) {
   const a = analysis();
   if (a.finished) return;
-  state.results.push(p);
-  pieFreshGame = state.results.length;
+  if (a.stechen) state.tiebreak = p;
+  else { state.results.push(p); pieFreshGame = state.results.length; }
+  state.info = false;
   save(); renderAll();
 }
 function undo() {
+  if (state.tiebreak !== null) {
+    if (!confirm(`Stechen (${state.names[state.tiebreak]}) rückgängig machen?`)) return;
+    state.tiebreak = null;
+    save(); renderAll();
+    return;
+  }
   if (!state.results.length) return;
   const n = state.results.length;
   const last = state.results[n - 1];
   if (!confirm(`Spiel ${n} (${state.names[last]}, ${n} Punkte) rückgängig machen?`)) return;
   state.results.pop();
+  for (const k of Object.keys(state.mbDone)) if (+k > n) delete state.mbDone[k];
   save(); renderAll();
 }
 function togglePie(force) {
   state.pie = force === undefined ? !state.pie : force;
-  save(); renderPie();
+  if (state.pie) state.info = false;
+  save(); renderPie(); renderInfo();
+}
+function toggleInfo(force) {
+  if (!currentGame()) { state.info = false; renderInfo(); return; }
+  state.info = force === undefined ? !state.info : force;
+  if (state.info) state.pie = false;
+  save(); renderPie(); renderInfo();
 }
 function switchView(v) {
   $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === v));
@@ -682,6 +873,7 @@ function renderSettings() {
 function renderAll() {
   renderBoard();
   renderPie();
+  renderInfo();
   renderControls();
   renderGames();
   renderSettings();
@@ -696,13 +888,12 @@ function bind() {
   $('#win1').addEventListener('click', () => win(1));
   $('#btnUndo').addEventListener('click', undo);
   $('#btnPie').addEventListener('click', () => togglePie());
+  $('#btnInfo').addEventListener('click', () => toggleInfo());
   $('#pieOverlay').addEventListener('click', () => togglePie(false));
+  $('#infoOverlay').addEventListener('click', () => toggleInfo(false));
   $('#btnDraw').addEventListener('click', drawGame);
   $('#btnDraw2').addEventListener('click', drawGame);
-  $('#btnReplay').addEventListener('click', () => {
-    const a = analysis(); const nm = drawnName(a.next);
-    if (nm) present(a.next, nm);
-  });
+  $('#btnReplay').addEventListener('click', () => { if (state.lastIntro) present(state.lastIntro); });
   $('#btnPresent').addEventListener('click', togglePresent);
   $('#btnDisplay').addEventListener('click', () => {
     window.open(location.pathname + '?display', 'sdm-display', 'popup,width=1280,height=832');
@@ -721,7 +912,8 @@ function bind() {
     toast(`${n} Spiel${n === 1 ? '' : 'e'} hinzugefügt.`);
   });
   $('#btnExport').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify({ pool: state.pool }, null, 2)], { type: 'application/json' });
+    const pool = state.pool.map(({ name, active, weight, fixed, notes }) => ({ name, active, weight, fixed, notes }));
+    const blob = new Blob([JSON.stringify({ pool }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'sdm-spiele.json';
@@ -731,18 +923,18 @@ function bind() {
   $('#fileImport').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
     const txt = await f.text();
-    let names;
+    let items;
     try {
       const j = JSON.parse(txt);
-      names = (j.pool || j).map(g => typeof g === 'string' ? g : g.name);
-    } catch { names = txt.split(/\r?\n/); }
-    const n = addGames(names);
+      items = j.pool || j;
+    } catch { items = txt.split(/\r?\n/); }
+    const n = addGames(items);
     toast(`${n} Spiel${n === 1 ? '' : 'e'} importiert.`);
     e.target.value = '';
   });
   $('#btnResetDraws').addEventListener('click', () => {
     if (!confirm('Alle Auslosungen zurücksetzen? Alle Spiele kommen zurück in den Topf.')) return;
-    state.drawn = {}; save(); renderAll();
+    state.drawn = {}; state.mbDone = {}; save(); renderAll();
   });
 
   $('#setName0').addEventListener('input', e => { state.names[0] = e.target.value || 'Spieler 1'; save(); renderAll(); });
@@ -751,6 +943,7 @@ function bind() {
     if (state.results.length && !confirm('Seiten tauschen? Die bisherigen Punkte wandern mit den Namen mit.')) return;
     state.names.reverse();
     state.results = state.results.map(w => 1 - w);
+    if (state.tiebreak !== null) state.tiebreak = 1 - state.tiebreak;
     lastRendered = null;
     save(); renderAll();
   });
@@ -758,12 +951,12 @@ function bind() {
   $('#setVol').addEventListener('input', e => { state.settings.vol = +e.target.value; save(); });
   $('#setEnd').addEventListener('change', e => { state.settings.introEnd = e.target.value; save(); });
   $('#btnTestIntro').addEventListener('click', () => {
-    const a = analysis();
-    Intro.play(Math.min(a.next, GAMES), drawnName(a.next) || 'Rocket League', { sound: true });
+    Intro.play(state.lastIntro || { t1: 'SPIEL 6', t2: 'Rocket League' }, { sound: true });
   });
   $('#btnResetShow').addEventListener('click', () => {
     if (!confirm('Neue Show starten?\nAlle Punkte und Auslosungen werden gelöscht. Spiele-Pool und Namen bleiben erhalten.')) return;
-    state.results = []; state.drawn = {}; state.pie = false;
+    state.results = []; state.tiebreak = null; state.drawn = {}; state.mbDone = {};
+    state.pie = false; state.info = false; state.lastIntro = null;
     lastRendered = null;
     save(); renderAll();
   });
@@ -785,10 +978,12 @@ function bind() {
     else if (k === 'arrowright' || k === '2') win(1);
     else if (k === 'backspace') { e.preventDefault(); undo(); }
     else if (k === 'd') togglePie();
+    else if (k === 'i') toggleInfo();
     else if (k === 's') drawGame();
     else if (k === 'p') togglePresent();
     else if (k === 'escape') {
       if (state.pie) togglePie(false);
+      else if (state.info) toggleInfo(false);
       else if (document.body.classList.contains('present')) togglePresent();
     }
     else return;
@@ -802,7 +997,7 @@ function bind() {
 function init() {
   if (IS_DISPLAY) {
     document.body.classList.add('display');
-    document.title = 'Schlag den Mulert – Anzeige';
+    document.title = 'SDM Zentrale – Anzeige';
     const gate = $('#displayGate');
     gate.hidden = false;
     gate.addEventListener('click', () => {
@@ -816,7 +1011,7 @@ function init() {
   bind();
   if (!state.pool.length && !localStorage.getItem(STORE_KEY)) {
     state.pool = ['Rocket League', 'Blamieren oder Kassieren', 'Wer weiß mehr?', 'Bierdeckel werfen', 'Sackhüpfen']
-      .map(name => ({ id: uid(), name, active: true }));
+      .map(name => normGame({ name }));
   }
   renderAll();
   fitAll();

@@ -56,6 +56,17 @@
               </div>
             </div>
           </div>
+
+          <!-- Spiel-Infos (Anmerkungen) -->
+          <div class="pie-overlay info-overlay" id="infoOverlay">
+            <div class="info-panel">
+              <div class="info-head">
+                <div class="info-no" id="infoNo">Spiel <span class="pie-n" id="infoN">1</span></div>
+                <div class="info-name" id="infoName"></div>
+              </div>
+              <div class="info-text" id="infoText"></div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -67,6 +78,7 @@
         <div class="ctl-row">
           <button id="btnUndo" title="Letztes Spiel rückgängig (Backspace)">↶ Rückgängig</button>
           <button id="btnPie" title="Punkteverteilung ein/aus (D)">◔ Punkteverteilung</button>
+          <button id="btnInfo" title="Anmerkungen zum aktuellen Spiel ein/aus (I)">📝 Infos</button>
           <button id="btnDraw2" title="Nächstes Spiel auslosen (S)">🎲 Auslosen</button>
         </div>
       </div>
@@ -85,7 +97,7 @@
         </div>
         <div class="draw-actions">
           <button class="primary big" id="btnDraw">🎲 Spiel 1 auslosen</button>
-          <button id="btnReplay" disabled>▶ Animation erneut zeigen</button>
+          <button id="btnReplay" disabled>▶ Letzte Animation erneut zeigen</button>
         </div>
       </div>
 
@@ -107,6 +119,10 @@
           <textarea id="bulkText" rows="6" placeholder="Ein Spiel pro Zeile"></textarea>
           <button id="btnBulk" class="small">Alle hinzufügen</button>
         </details>
+        <div class="pool-help muted">
+          <b>Gewicht</b>: wie wahrscheinlich ein Spiel gezogen wird (1 = normal, 2 = doppelt so wahrscheinlich, 0 = nie zufällig).
+          <b>Fest auf</b>: das Spiel kommt garantiert als diese Spielnummer dran. <b>%</b> = Chance bei der nächsten Auslosung.
+        </div>
         <ul id="gameList" class="game-list"></ul>
       </div>
     </div>
@@ -128,7 +144,7 @@
         <div class="grid2">
           <label>Hintergrund
             <select id="setBg">
-              <option value="dark">Dunkel</option>
+              <option value="dark">Dunkel (Standard)</option>
               <option value="white">Weiß (wie im Video)</option>
               <option value="green">Greenscreen</option>
               <option value="transparent">Transparent (OBS Browserquelle)</option>
@@ -158,7 +174,8 @@
           <tr><td><kbd>→</kbd> / <kbd>2</kbd></td><td>Rechter Kandidat gewinnt das aktuelle Spiel</td></tr>
           <tr><td><kbd>Backspace</kbd></td><td>Letztes Spiel rückgängig</td></tr>
           <tr><td><kbd>D</kbd></td><td>Punkteverteilung (Tortendiagramm) ein/aus</td></tr>
-          <tr><td><kbd>S</kbd></td><td>Nächstes Spiel auslosen</td></tr>
+          <tr><td><kbd>S</kbd></td><td>Nächstes Spiel auslosen / Matchball ankündigen / Stechen auslosen</td></tr>
+          <tr><td><kbd>I</kbd></td><td>Anmerkungen zum aktuellen Spiel ein/aus</td></tr>
           <tr><td><kbd>P</kbd></td><td>Präsentationsmodus (Vollbild, ohne Bedienelemente)</td></tr>
           <tr><td><kbd>Esc</kbd></td><td>Animation überspringen / Präsentationsmodus verlassen</td></tr>
         </table>
@@ -172,13 +189,15 @@
   <div class="stage" id="introStage">
     <div id="emblem">
       <div id="wob">
-        <img id="laurelL" class="c" src="assets/laurel-left.png" alt="">
-        <img id="laurelR" class="c" src="assets/laurel-right.png" alt="">
-        <div id="ring" class="c"></div>
-        <div id="pill" class="c"></div>
-        <div id="flash" class="c"></div>
-        <div id="t1" class="c itext"></div>
-        <div id="t2" class="c itext"></div>
+        <div id="flip">
+          <img id="laurelL" class="c" src="assets/laurel-left.png" alt="">
+          <img id="laurelR" class="c" src="assets/laurel-right.png" alt="">
+          <div id="ring" class="c"></div>
+          <div id="pill" class="c"></div>
+          <div id="flash" class="c"></div>
+          <div id="t1" class="c itext"></div>
+          <div id="t2" class="c itext"></div>
+        </div>
       </div>
     </div>
   </div>

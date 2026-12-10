@@ -67,12 +67,12 @@ button.danger:hover { background: #5d232a; }
 button.ghost { background: transparent; }
 button.small, .btnlike.small { padding: 6px 10px; font-size: 13px; }
 button.big { font-size: 20px; padding: 14px 26px; }
-input[type=text], textarea, select {
+input[type=text], input[type=number], textarea, select {
   font: inherit; color: var(--ui-text);
   background: #121318; border: 1px solid #3b3f4a; border-radius: 8px;
   padding: 9px 12px; width: 100%;
 }
-input[type=text]:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+input[type=text]:focus, input[type=number]:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 kbd {
   font: 11px/1 ui-monospace, monospace; padding: 3px 5px; border-radius: 4px;
   background: #0003; border: 1px solid #fff3; color: inherit; opacity: .75;
@@ -189,7 +189,8 @@ kbd {
 .pie-overlay {
   position: absolute; inset: 0; z-index: 10;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(0,0,0,.6);
+  background: rgba(0,0,0,.86);
+  backdrop-filter: blur(3px) grayscale(.4);
   opacity: 0; pointer-events: none;
   transition: opacity .35s;
 }
@@ -307,6 +308,7 @@ input[type=range] { accent-color: var(--accent); margin-top: 10px; }
 .intro { position: fixed; inset: 0; z-index: 200; overflow: hidden; cursor: pointer; }
 .intro.bg-white { background: #fff; }
 .intro.bg-dark { background: radial-gradient(ellipse at center, #2b2b2b, #0a0a0a 75%); }
+.intro.bg-transparent { background: transparent; }
 .intro.bg-green { background: #00b140; }
 #introStage { width: 1920px; height: 1080px; perspective: 1600px; }
 #emblem {
@@ -314,6 +316,8 @@ input[type=range] { accent-color: var(--accent); margin-top: 10px; }
   transform-style: preserve-3d; will-change: transform, filter, opacity;
 }
 #wob { position: absolute; inset: 0; transform-style: preserve-3d; }
+#flip { position: absolute; inset: 0; transform-style: preserve-3d; }
+#emblem .c { backface-visibility: visible; }
 #emblem .c { position: absolute; }
 #laurelL { left: 35px; top: 18px; width: 268px; height: 510px; }
 #laurelR { left: 810px; top: 18px; width: 268px; height: 510px; }
@@ -338,9 +342,170 @@ input[type=range] { accent-color: var(--accent); margin-top: 10px; }
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   font-family: "Russo One", sans-serif; color: #08080c; text-align: center;
   line-height: .9; white-space: nowrap;
-  text-shadow: 0 2px 0 #fff3, 0 4px 10px rgba(0,0,0,.45);
+  /* silberne Kontur wie im Logo (dunkle Außenlinie + Silberkante mit Licht von oben links) */
+  text-shadow:
+    0.018em 0.000em 0 rgb(171,171,179),
+    0.018em 0.004em 0 rgb(162,162,170),
+    0.017em 0.007em 0 rgb(153,153,161),
+    0.015em 0.010em 0 rgb(147,147,155),
+    0.013em 0.013em 0 rgb(142,142,150),
+    0.010em 0.015em 0 rgb(140,140,148),
+    0.007em 0.017em 0 rgb(139,139,147),
+    0.004em 0.018em 0 rgb(141,141,149),
+    0.000em 0.018em 0 rgb(145,145,153),
+    -0.004em 0.018em 0 rgb(151,151,159),
+    -0.007em 0.017em 0 rgb(159,159,167),
+    -0.010em 0.015em 0 rgb(168,168,176),
+    -0.013em 0.013em 0 rgb(179,179,187),
+    -0.015em 0.010em 0 rgb(190,190,198),
+    -0.017em 0.007em 0 rgb(201,201,209),
+    -0.018em 0.004em 0 rgb(212,212,220),
+    -0.018em 0.000em 0 rgb(223,223,231),
+    -0.018em -0.004em 0 rgb(232,232,240),
+    -0.017em -0.007em 0 rgb(241,241,249),
+    -0.015em -0.010em 0 rgb(247,247,255),
+    -0.013em -0.013em 0 rgb(252,252,255),
+    -0.010em -0.015em 0 rgb(254,254,255),
+    -0.007em -0.017em 0 rgb(255,255,255),
+    -0.004em -0.018em 0 rgb(253,253,255),
+    -0.000em -0.018em 0 rgb(249,249,255),
+    0.004em -0.018em 0 rgb(243,243,251),
+    0.007em -0.017em 0 rgb(235,235,243),
+    0.010em -0.015em 0 rgb(226,226,234),
+    0.013em -0.013em 0 rgb(215,215,223),
+    0.015em -0.010em 0 rgb(204,204,212),
+    0.017em -0.007em 0 rgb(193,193,201),
+    0.018em -0.004em 0 rgb(182,182,190),
+    0.034em 0.000em 0 rgb(171,171,179),
+    0.033em 0.007em 0 rgb(162,162,170),
+    0.031em 0.013em 0 rgb(153,153,161),
+    0.028em 0.019em 0 rgb(147,147,155),
+    0.024em 0.024em 0 rgb(142,142,150),
+    0.019em 0.028em 0 rgb(140,140,148),
+    0.013em 0.031em 0 rgb(139,139,147),
+    0.007em 0.033em 0 rgb(141,141,149),
+    0.000em 0.034em 0 rgb(145,145,153),
+    -0.007em 0.033em 0 rgb(151,151,159),
+    -0.013em 0.031em 0 rgb(159,159,167),
+    -0.019em 0.028em 0 rgb(168,168,176),
+    -0.024em 0.024em 0 rgb(179,179,187),
+    -0.028em 0.019em 0 rgb(190,190,198),
+    -0.031em 0.013em 0 rgb(201,201,209),
+    -0.033em 0.007em 0 rgb(212,212,220),
+    -0.034em 0.000em 0 rgb(223,223,231),
+    -0.033em -0.007em 0 rgb(232,232,240),
+    -0.031em -0.013em 0 rgb(241,241,249),
+    -0.028em -0.019em 0 rgb(247,247,255),
+    -0.024em -0.024em 0 rgb(252,252,255),
+    -0.019em -0.028em 0 rgb(254,254,255),
+    -0.013em -0.031em 0 rgb(255,255,255),
+    -0.007em -0.033em 0 rgb(253,253,255),
+    -0.000em -0.034em 0 rgb(249,249,255),
+    0.007em -0.033em 0 rgb(243,243,251),
+    0.013em -0.031em 0 rgb(235,235,243),
+    0.019em -0.028em 0 rgb(226,226,234),
+    0.024em -0.024em 0 rgb(215,215,223),
+    0.028em -0.019em 0 rgb(204,204,212),
+    0.031em -0.013em 0 rgb(193,193,201),
+    0.033em -0.007em 0 rgb(182,182,190),
+    0.048em 0.000em 0 rgb(171,171,179),
+    0.047em 0.009em 0 rgb(162,162,170),
+    0.044em 0.018em 0 rgb(153,153,161),
+    0.040em 0.027em 0 rgb(147,147,155),
+    0.034em 0.034em 0 rgb(142,142,150),
+    0.027em 0.040em 0 rgb(140,140,148),
+    0.018em 0.044em 0 rgb(139,139,147),
+    0.009em 0.047em 0 rgb(141,141,149),
+    0.000em 0.048em 0 rgb(145,145,153),
+    -0.009em 0.047em 0 rgb(151,151,159),
+    -0.018em 0.044em 0 rgb(159,159,167),
+    -0.027em 0.040em 0 rgb(168,168,176),
+    -0.034em 0.034em 0 rgb(179,179,187),
+    -0.040em 0.027em 0 rgb(190,190,198),
+    -0.044em 0.018em 0 rgb(201,201,209),
+    -0.047em 0.009em 0 rgb(212,212,220),
+    -0.048em 0.000em 0 rgb(223,223,231),
+    -0.047em -0.009em 0 rgb(232,232,240),
+    -0.044em -0.018em 0 rgb(241,241,249),
+    -0.040em -0.027em 0 rgb(247,247,255),
+    -0.034em -0.034em 0 rgb(252,252,255),
+    -0.027em -0.040em 0 rgb(254,254,255),
+    -0.018em -0.044em 0 rgb(255,255,255),
+    -0.009em -0.047em 0 rgb(253,253,255),
+    -0.000em -0.048em 0 rgb(249,249,255),
+    0.009em -0.047em 0 rgb(243,243,251),
+    0.018em -0.044em 0 rgb(235,235,243),
+    0.027em -0.040em 0 rgb(226,226,234),
+    0.034em -0.034em 0 rgb(215,215,223),
+    0.040em -0.027em 0 rgb(204,204,212),
+    0.044em -0.018em 0 rgb(193,193,201),
+    0.047em -0.009em 0 rgb(182,182,190),
+    0.064em 0.000em 0 rgba(12,12,16,.95),
+    0.063em 0.012em 0 rgba(12,12,16,.95),
+    0.059em 0.024em 0 rgba(12,12,16,.95),
+    0.053em 0.036em 0 rgba(12,12,16,.95),
+    0.045em 0.045em 0 rgba(12,12,16,.95),
+    0.036em 0.053em 0 rgba(12,12,16,.95),
+    0.024em 0.059em 0 rgba(12,12,16,.95),
+    0.012em 0.063em 0 rgba(12,12,16,.95),
+    0.000em 0.064em 0 rgba(12,12,16,.95),
+    -0.012em 0.063em 0 rgba(12,12,16,.95),
+    -0.024em 0.059em 0 rgba(12,12,16,.95),
+    -0.036em 0.053em 0 rgba(12,12,16,.95),
+    -0.045em 0.045em 0 rgba(12,12,16,.95),
+    -0.053em 0.036em 0 rgba(12,12,16,.95),
+    -0.059em 0.024em 0 rgba(12,12,16,.95),
+    -0.063em 0.012em 0 rgba(12,12,16,.95),
+    -0.064em 0.000em 0 rgba(12,12,16,.95),
+    -0.063em -0.012em 0 rgba(12,12,16,.95),
+    -0.059em -0.024em 0 rgba(12,12,16,.95),
+    -0.053em -0.036em 0 rgba(12,12,16,.95),
+    -0.045em -0.045em 0 rgba(12,12,16,.95),
+    -0.036em -0.053em 0 rgba(12,12,16,.95),
+    -0.024em -0.059em 0 rgba(12,12,16,.95),
+    -0.012em -0.063em 0 rgba(12,12,16,.95),
+    -0.000em -0.064em 0 rgba(12,12,16,.95),
+    0.012em -0.063em 0 rgba(12,12,16,.95),
+    0.024em -0.059em 0 rgba(12,12,16,.95),
+    0.036em -0.053em 0 rgba(12,12,16,.95),
+    0.045em -0.045em 0 rgba(12,12,16,.95),
+    0.053em -0.036em 0 rgba(12,12,16,.95),
+    0.059em -0.024em 0 rgba(12,12,16,.95),
+    0.063em -0.012em 0 rgba(12,12,16,.95),
+    0.074em 0.000em 0 rgba(12,12,16,.95),
+    0.073em 0.014em 0 rgba(12,12,16,.95),
+    0.068em 0.028em 0 rgba(12,12,16,.95),
+    0.062em 0.041em 0 rgba(12,12,16,.95),
+    0.052em 0.052em 0 rgba(12,12,16,.95),
+    0.041em 0.062em 0 rgba(12,12,16,.95),
+    0.028em 0.068em 0 rgba(12,12,16,.95),
+    0.014em 0.073em 0 rgba(12,12,16,.95),
+    0.000em 0.074em 0 rgba(12,12,16,.95),
+    -0.014em 0.073em 0 rgba(12,12,16,.95),
+    -0.028em 0.068em 0 rgba(12,12,16,.95),
+    -0.041em 0.062em 0 rgba(12,12,16,.95),
+    -0.052em 0.052em 0 rgba(12,12,16,.95),
+    -0.062em 0.041em 0 rgba(12,12,16,.95),
+    -0.068em 0.028em 0 rgba(12,12,16,.95),
+    -0.073em 0.014em 0 rgba(12,12,16,.95),
+    -0.074em 0.000em 0 rgba(12,12,16,.95),
+    -0.073em -0.014em 0 rgba(12,12,16,.95),
+    -0.068em -0.028em 0 rgba(12,12,16,.95),
+    -0.062em -0.041em 0 rgba(12,12,16,.95),
+    -0.052em -0.052em 0 rgba(12,12,16,.95),
+    -0.041em -0.062em 0 rgba(12,12,16,.95),
+    -0.028em -0.068em 0 rgba(12,12,16,.95),
+    -0.014em -0.073em 0 rgba(12,12,16,.95),
+    -0.000em -0.074em 0 rgba(12,12,16,.95),
+    0.014em -0.073em 0 rgba(12,12,16,.95),
+    0.028em -0.068em 0 rgba(12,12,16,.95),
+    0.041em -0.062em 0 rgba(12,12,16,.95),
+    0.052em -0.052em 0 rgba(12,12,16,.95),
+    0.062em -0.041em 0 rgba(12,12,16,.95),
+    0.068em -0.028em 0 rgba(12,12,16,.95),
+    0.073em -0.014em 0 rgba(12,12,16,.95),
+    0 .1em .14em rgba(0,0,0,.6);
 }
-#t1 { font-size: 150px; }
 #t2 { text-transform: uppercase; }
 .itext span { display: block; }
 
@@ -350,3 +515,56 @@ input[type=range] { accent-color: var(--accent); margin-top: 10px; }
   color: #fff; font-size: 22px;
 }
 #displayGate img { width: 420px; }
+
+/* ---------- Spiel-Infos (Anmerkungen) ---------- */
+.info-panel {
+  width: 1040px; max-height: 720px; display: flex; flex-direction: column;
+  background:
+    radial-gradient(rgba(0,0,0,.35) 1px, transparent 1.3px) 0 0 / 4px 4px,
+    repeating-linear-gradient(90deg, #333 0 2px, #2a2a2a 2px 4px);
+  box-shadow: 0 0 0 2px #444, 0 18px 50px #000c;
+  color: #fff; transform: scale(.9); transition: transform .45s cubic-bezier(.2,1.3,.4,1);
+}
+.pie-overlay.show .info-panel { transform: scale(1); }
+.info-head {
+  display: flex; align-items: center; gap: 26px; padding: 26px 34px 22px;
+  border-bottom: 3px solid #fff;
+  font-family: "Share Tech", monospace;
+}
+.info-no { font-size: 50px; white-space: nowrap; display: flex; align-items: center; gap: 14px; }
+.info-name {
+  font-family: "Russo One", sans-serif; font-size: 52px; line-height: 1.05;
+  color: var(--gold-2); text-transform: uppercase; overflow-wrap: anywhere;
+}
+.info-text {
+  padding: 26px 36px 32px; overflow: auto; white-space: pre-wrap; line-height: 1.35;
+  font-family: "Open Sans", system-ui, sans-serif; font-weight: 600;
+}
+.info-text.empty { color: #9a9a9a; font-style: italic; }
+
+/* ---------- Matchball-Button ---------- */
+button.mb-btn {
+  background: linear-gradient(180deg, #ff7a2f, #d6331c); border-color: #ff9a5a; color: #fff;
+  font-weight: 800; letter-spacing: .5px;
+  animation: mbBtn 1.2s ease-in-out infinite;
+}
+@keyframes mbBtn { 50% { box-shadow: 0 0 0 3px #ffb07a88, 0 0 22px 4px #ff5a1f99; } }
+
+/* ---------- Spieleliste: Gewicht / Fest auf / Anmerkungen ---------- */
+.pool-help { font-size: 13px; line-height: 1.5; margin: 12px 0 0; }
+.warn { color: #ff8a65; font-weight: 600; }
+.game-list li { flex-wrap: wrap; row-gap: 6px; }
+.game-list .grow { flex: 1 1 200px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.game-list .grow .gname { min-width: 0; }
+.game-list .fld { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ui-muted); white-space: nowrap; }
+.game-list .fld input, .game-list .fld select { width: auto; padding: 5px 6px; font-size: 14px; }
+.game-list .gweight { width: 62px !important; text-align: center; }
+.game-list .gfixed { min-width: 96px; }
+.game-list .fld.conflict select { border-color: #ff6a3d; box-shadow: 0 0 0 2px #ff6a3d55; }
+.game-list .chance { width: 58px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ui-muted); }
+.game-list .chance.sure { color: var(--gold-2); font-weight: 700; }
+.game-list .notes-btn { opacity: .55; }
+.game-list .notes-btn.has { opacity: 1; border-color: var(--gold-3); }
+.game-list .notes-btn.open { background: #3a3220; }
+.game-list .gnotes { flex: 1 1 100%; resize: vertical; min-height: 90px; font-size: 14px; line-height: 1.4; }
+.game-list input:disabled, .game-list select:disabled { opacity: .45; }

@@ -12,19 +12,26 @@ Reines HTML/CSS/JavaScript – keine Installation, kein Server, keine Internetve
 - Punkte steigen wie bei Raab: Spiel 1 = 1 Punkt … Spiel 20 = 20 Punkte (insgesamt 210).
 - Die Kachel des aktuellen Spiels leuchtet oben golden.
 - **Matchball** wird angezeigt, sobald ein Kandidat mit dem nächsten Spiel uneinholbar vorne wäre.
-- **Sieg** wird angezeigt, sobald die Show rechnerisch entschieden ist (auch Gleichstand → Stechen).
+  Dann wird aus „Auslosen“ der Button **„🔥 Matchball“**: Er spielt die Animation mit „MATCHBALL“ – erst danach kann das Matchball-Spiel ausgelost werden.
+- **Stechen**: Bei Gleichstand nach Spiel 20 kann ein Stechen-Spiel ausgelost werden (Animation zeigt „STECHEN“ + Spielname). Der Gewinner des Stechens gewinnt die Show.
+- **Sieg** wird angezeigt, sobald die Show entschieden ist.
+- **Infos** (`I`): zeigt die Anmerkungen (Regeln, Technik …) zum ausgelosten Spiel in einem Fenster über dem Scoreboard.
 - **Punkteverteilung** (`D`): Tortendiagramm „Nach X Spielen“ mit gespielten und offenen Punkten wird groß über dem Scoreboard eingeblendet.
 - **Rückgängig** (`Backspace`) für Fehlklicks.
 
 ### Spielauswahl
 - Spiele eintragen (einzeln oder viele auf einmal), umbenennen, löschen, vorübergehend aus dem Topf nehmen.
-- **„Spiel X auslosen“** (`S`) zieht zufällig ein Spiel aus dem Topf und spielt die Animation mit Sound (`f8.wav`).
+- **„Spiel X auslosen“** (`S`) zieht zufällig ein Spiel aus dem Topf und spielt die Animation mit Sound (`f8.wav`):
+  „SPIEL X“ dreht sich mit dem goldenen Emblem einmal komplett um – danach steht der Spielname vorne.
+- **Gewicht** (optional): 2 = doppelt so wahrscheinlich, 0.5 = halb so wahrscheinlich, 0 = nie zufällig. Die aktuelle Chance wird in % angezeigt.
+- **Fest auf** (optional): Spiel garantiert auf eine Spielnummer legen (z. B. „Blamieren oder Kassieren“ → Spiel 10) oder fürs Stechen reservieren.
+- **📝 Anmerkungen** pro Spiel (Regeln, Ablauf, technische Notizen) – nach der Auslosung über „📝 Infos“ auf dem Scoreboard abrufbar.
 - Mit ▶ neben einem Spiel kann es auch gezielt (ohne Zufall) präsentiert werden.
-- Export/Import der Spieleliste als Datei.
+- Export/Import der Spieleliste als Datei (inkl. Gewicht, Festlegung und Anmerkungen).
 
 ### Einstellungen
 - Namen der Kontrahenten frei änderbar, Seiten tauschbar.
-- Animations-Hintergrund: Weiß (wie im Video), Dunkel, Greenscreen oder Transparent (für OBS).
+- Animations-Hintergrund: Dunkel (Standard, Schrift mit Silberkontur wie im Logo), Weiß (wie im Video), Greenscreen oder Transparent (für OBS).
 - Lautstärke, Ende der Animation (Zoom wie im Video oder Spielname stehen lassen).
 
 ### Für die Show
@@ -40,7 +47,8 @@ Reines HTML/CSS/JavaScript – keine Installation, kein Server, keine Internetve
 | `→` / `2` | Rechter Kandidat gewinnt das aktuelle Spiel |
 | `Backspace` | Letztes Spiel rückgängig |
 | `D` | Punkteverteilung ein/aus |
-| `S` | Nächstes Spiel auslosen |
+| `S` | Nächstes Spiel auslosen / Matchball ankündigen / Stechen auslosen |
+| `I` | Anmerkungen zum aktuellen Spiel ein/aus |
 | `P` | Präsentationsmodus |
 | `Esc` | Animation überspringen / Overlay schließen |
 
