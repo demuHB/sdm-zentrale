@@ -15,11 +15,11 @@
   <nav>
     <button class="tab active" data-view="scoreboard">Scoreboard</button>
     <button class="tab" data-view="games">Spielauswahl</button>
-    <button class="tab" data-view="settings">Einstellungen</button>
   </nav>
   <div class="spacer"></div>
-  <button id="btnDisplay" class="ghost" title="Zweites Fenster nur mit der Anzeige – z. B. für Beamer/TV. Bedienung bleibt in diesem Fenster.">🖥 Zuschauerfenster</button>
-  <button id="btnPresent" class="ghost" title="Präsentationsmodus (P)">⤢ Präsentationsmodus</button>
+  <button id="btnDisplay" class="icon-btn" title="Zuschauerfenster – zweites Fenster nur mit der Anzeige (z. B. für Beamer/TV)" aria-label="Zuschauerfenster">🖥</button>
+  <button id="btnPresent" class="icon-btn" title="Präsentationsmodus (P)" aria-label="Präsentationsmodus">⤢</button>
+  <button class="tab" data-view="settings">⚙ Einstellungen</button>
 </header>
 
 <main>
@@ -115,8 +115,11 @@
           <button class="primary" type="submit">Hinzufügen</button>
         </form>
         <details class="bulk">
-          <summary>Mehrere Spiele auf einmal einfügen</summary>
-          <textarea id="bulkText" rows="6" placeholder="Ein Spiel pro Zeile"></textarea>
+          <summary>Mehrere Spiele auf einmal einfügen (z. B. aus Excel)</summary>
+          <p class="muted bulk-help">Einfach in Excel die Zeilen markieren (Spalte A = Spielname, Spalte B = Erklärung), kopieren und hier einfügen.
+            Die Erklärung wird als Anmerkung übernommen. Ohne Excel geht auch: ein Spiel pro Zeile.
+            Tipp: Das Einfügen klappt auch direkt im Feld „Neues Spiel“.</p>
+          <textarea id="bulkText" rows="6" placeholder="Spielname&#9;Erklärung&#10;Spielname&#9;Erklärung&#10;…"></textarea>
           <button id="btnBulk" class="small">Alle hinzufügen</button>
         </details>
         <div class="pool-help muted">
@@ -158,6 +161,7 @@
             </select>
           </label>
         </div>
+        <label class="check"><input type="checkbox" id="setAutoInfo"> Infos nach der Auslosung automatisch öffnen (wenn Anmerkungen hinterlegt sind)</label>
         <button id="btnTestIntro" class="small">▶ Animation testen</button>
       </div>
       <div class="card">
@@ -187,6 +191,7 @@
 <!-- ===================== SPIEL-ANIMATION ===================== -->
 <div id="intro" class="intro bg-dark" hidden>
   <div class="stage" id="introStage">
+    <div id="introFade">
     <div id="emblem">
       <div id="wob">
         <div id="flip">
@@ -199,6 +204,7 @@
           <div id="t2" class="c itext"></div>
         </div>
       </div>
+    </div>
     </div>
   </div>
 </div>

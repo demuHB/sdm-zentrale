@@ -54,3 +54,15 @@ Reines HTML/CSS/JavaScript – keine Installation, kein Server, keine Internetve
 
 ## Lokal starten
 `index.html` einfach im Browser öffnen (Chrome/Edge empfohlen).
+
+### Spiele aus Excel übernehmen
+In Excel die Zeilen markieren (Spalte A = Spielname, Spalte B = Erklärung), kopieren und unter
+**Spielauswahl → „Mehrere Spiele auf einmal einfügen“** einfügen (oder direkt ins Feld „Neues Spiel“).
+Die Erklärung wird als Anmerkung übernommen. Gibt es ein Spiel schon, wird nur dessen Anmerkung aktualisiert.
+
+### Infos automatisch
+Nach der Auslosung öffnen sich die Anmerkungen automatisch, sobald die Animation vorbei ist (falls welche hinterlegt sind).
+Abschaltbar unter **⚙ Einstellungen → Spiel-Animation**.
+
+### Bedienleiste
+Rechts oben: 🖥 Zuschauerfenster, ⤢ Präsentationsmodus (Beschriftung beim Drüberfahren) und ⚙ Einstellungen.

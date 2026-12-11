@@ -26,7 +26,7 @@ const defaultState = () => ({
   drawn: {},            // Spielnummer (bzw. 'S') -> Spiel-ID
   mbDone: {},           // Spielnummer -> Matchball bereits angekündigt
   lastIntro: null,      // zuletzt gezeigte Animation {t1, t2}
-  settings: { bg: 'dark', vol: 0.9, introEnd: 'zoom', v: 2 },
+  settings: { bg: 'dark', vol: 0.9, introEnd: 'zoom', autoInfo: true, v: 2 },
   pie: false,
   info: false,
 });
@@ -485,19 +485,65 @@ function renderGames() {
   $('#btnReplay').disabled = !state.lastIntro;
 }
 
-function addGames(items) {
-  const existing = new Set(state.pool.map(g => g.name.toLowerCase()));
-  let n = 0;
+function addGames(items, { updateNotes = false } = {}) {
+  const byName = new Map(state.pool.map(g => [g.name.toLowerCase(), g]));
+  let n = 0, upd = 0;
   items.forEach(it => {
     const g = normGame(typeof it === 'string' ? { name: it } : it);
-    if (!g.name || existing.has(g.name.toLowerCase())) return;
-    existing.add(g.name.toLowerCase());
+    if (!g.name) return;
+    const old = byName.get(g.name.toLowerCase());
+    if (old) {
+      if (updateNotes && g.notes && g.notes !== old.notes) { old.notes = g.notes; upd++; }
+      return;
+    }
+    byName.set(g.name.toLowerCase(), g);
     g.id = uid();
     state.pool.push(g);
     n++;
   });
   save(); renderAll();
+  addGames.updated = upd;
   return n;
+}
+
+// Text aus Excel/Google Sheets (Tab-getrennt, ggf. mit Anführungszeichen) → [{name, notes}]
+function parseTable(text) {
+  text = String(text || '').replace(/\r\n?/g, '\n');
+  const rows = [];
+  let row = [], cell = '', i = 0, quoted = false, atStart = true;
+  while (i < text.length) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { cell += '"'; i += 2; continue; }
+        quoted = false; i++; continue;
+      }
+      cell += c; i++; continue;
+    }
+    if (c === '"' && atStart) { quoted = true; atStart = false; i++; continue; }
+    if (c === '\t') { row.push(cell); cell = ''; atStart = true; i++; continue; }
+    if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; atStart = true; i++; continue; }
+    cell += c; atStart = false; i++;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows
+    .map(r => ({ name: (r[0] || '').trim(), notes: r.slice(1).map(x => x.trim()).filter(Boolean).join('\n') }))
+    .filter(r => r.name);
+}
+
+function importTable(text) {
+  const items = parseTable(text);
+  if (!items.length) return false;
+  const n = addGames(items, { updateNotes: true });
+  const u = addGames.updated;
+  const withNotes = items.filter(i => i.notes).length;
+  let msg = `${n} Spiel${n === 1 ? '' : 'e'} hinzugefügt`;
+  if (withNotes) msg += ` (${withNotes} mit Erklärung)`;
+  if (u) msg += `, bei ${u} vorhandenen die Anmerkung aktualisiert`;
+  const skipped = items.length - n - u;
+  if (skipped > 0) msg += `, ${skipped} schon vorhanden`;
+  toast(msg + '.');
+  return true;
 }
 
 function randomFloat() {
@@ -536,7 +582,9 @@ function assignAndPresent(g) {
   const a = analysis();
   if (a.finished) return;
   state.drawn[a.next] = g.id;
-  state.pie = false; state.info = false;
+  state.pie = false;
+  // Anmerkungen automatisch öffnen (erscheinen, sobald die Animation vorbei ist)
+  state.info = state.settings.autoInfo !== false && !!String(g.notes || '').trim();
   save(); renderAll();
   present({ t1: a.next === STECHEN ? 'STECHEN' : `SPIEL ${a.next}`, t2: g.name });
 }
@@ -562,7 +610,7 @@ const Intro = (() => {
   let held = false;
   const T = 8800;               // Gesamtdauer
   const HOLD = 7350;            // hier wird bei „stehen lassen“ angehalten
-  const ZOOM_START = 7450;
+  const ZOOM_START = 7650;
   // Dreh-Zeitpunkte (Emblem dreht sich einmal komplett um die Hochachse)
   const F0 = 3330, F90 = 3540, F270 = 3880, F360 = 4060;
 
@@ -610,7 +658,7 @@ const Intro = (() => {
   function build(spec) {
     anims.forEach(a => a.cancel());
     anims = [];
-    const em = $('#emblem'), wob = $('#wob'), flip = $('#flip');
+    const em = $('#emblem'), wob = $('#wob'), flip = $('#flip'), fade = $('#introFade');
     const L = $('#laurelL'), R = $('#laurelR');
     const ring = $('#ring'), pill = $('#pill'), flash = $('#flash');
     const t1 = $('#t1'), t2 = $('#t2');
@@ -625,16 +673,21 @@ const Intro = (() => {
 
     // Gesamtes Emblem: klein → groß → schrumpft → Ruhe → Zoom in die Kamera
     kf(em, [
-      [0,    { transform: tr({ s: 0.62 }), filter: 'blur(0px)', opacity: 1 }],
-      [200,  { transform: tr({ s: 0.70 }), filter: 'blur(0px)', opacity: 1 }],
-      [420,  { transform: tr({ s: 1.45 }), filter: 'blur(0px)', opacity: 1 }],
-      [1050, { transform: tr({ s: 1.40 }), filter: 'blur(0px)', opacity: 1 }],
-      [1650, { transform: tr({ s: 1.00 }), filter: 'blur(0px)', opacity: 1 }],
-      [2300, { transform: tr({ s: 0.74 }), filter: 'blur(0px)', opacity: 1 }],
-      [ZOOM_START, { transform: tr({ s: 0.72 }), filter: 'blur(0px)', opacity: 1 }],
-      [7900, { transform: tr({ s: 1.45, y: 30 }), filter: 'blur(0px)', opacity: 1 }],
-      [8350, { transform: tr({ s: 2.8, y: 60 }), filter: 'blur(4px)', opacity: 0.75 }],
-      [T,    { transform: tr({ s: 4.6, y: 90 }), filter: 'blur(14px)', opacity: 0 }],
+      [0,    { transform: tr({ s: 0.62 }) }],
+      [200,  { transform: tr({ s: 0.70 }) }],
+      [420,  { transform: tr({ s: 1.45 }) }],
+      [1050, { transform: tr({ s: 1.40 }) }],
+      [1650, { transform: tr({ s: 1.00 }) }],
+      [2300, { transform: tr({ s: 0.74 }) }],
+      // Zoom in die Kamera: ein einziger, gleichmäßig beschleunigender Flug
+      [ZOOM_START, { transform: tr({ s: 0.72 }) }, 'cubic-bezier(.45,0,.9,.55)'],
+      [T,    { transform: tr({ s: 5.6, y: 110 }) }],
+    ]);
+    // Ausblenden: weich, beginnt erst während des Zooms
+    kf(fade, [
+      [0,    { opacity: 1 }],
+      [ZOOM_START + 300, { opacity: 1 }, 'cubic-bezier(.3,0,.7,1)'],
+      [T,    { opacity: 0 }],
     ]);
 
     // Wackeln / Kippen
@@ -645,13 +698,13 @@ const Intro = (() => {
       [2300, { transform: tr({ p: 2000, rz: 2, ry: -6 }) }],
       [3000, { transform: tr({ p: 2000, rz: -3, ry: 8, rx: 3 }) }],
       [F0,   { transform: tr({ p: 2000, rz: 0, ry: 0 }) }],
-      [F360, { transform: tr({ p: 2000, rz: -3, ry: 0 }) }],
-      [4500, { transform: tr({ p: 2000, rz: -4, ry: 12, rx: 5 }) }],
-      [5300, { transform: tr({ p: 2000, rz: 3, ry: -10, rx: -5 }) }],
-      [6100, { transform: tr({ p: 2000, rz: -3, ry: 12, rx: 3 }) }],
-      [6900, { transform: tr({ p: 2000, rz: 4, ry: -8, rx: -2 }) }],
-      [7500, { transform: tr({ p: 2000, rz: -5, ry: 6, rx: 4 }) }],
-      [T,    { transform: tr({ p: 2000, rz: -3 }) }],
+      [F360, { transform: tr({ p: 2000, rz: 0, ry: 0 }) }],
+      [4500, { transform: tr({ p: 2000, rz: -3, ry: 12, rx: 5 }) }],
+      [5300, { transform: tr({ p: 2000, rz: 2, ry: -10, rx: -5 }) }],
+      [6100, { transform: tr({ p: 2000, rz: -2, ry: 10, rx: 3 }) }],
+      [6900, { transform: tr({ p: 2000, rz: 1, ry: -6, rx: -2 }) }],
+      [ZOOM_START, { transform: tr({ p: 2000 }) }],
+      [T,    { transform: tr({ p: 2000 }) }],
     ]);
 
     // Die große Drehung: ganzes Emblem einmal um 360° (Vorderseite → gelbe Rückseite → neue Vorderseite)
@@ -684,17 +737,19 @@ const Intro = (() => {
 
     // Goldener Ring: fliegt riesig herein, dreht sich und legt sich um den Schriftzug
     kf(ring, [
-      [0,    { transform: tr({ p: 1600, s: 3.4, ry: -55, rz: -15 }), opacity: 0 }],
-      [100,  { transform: tr({ p: 1600, s: 3.0, ry: -45, rz: -12 }), opacity: 1 }],
-      [300,  { transform: tr({ p: 1600, s: 1.9, x: 60, ry: 20, rz: -4 }), opacity: 1 }],
-      [600,  { transform: tr({ p: 1600, s: 1.25, x: 170, ry: 86, rz: 2 }), opacity: 1 }],
-      [850,  { transform: tr({ p: 1600, s: 1.05, x: 80, ry: 45, rz: 6 }), opacity: 1 }],
-      [1100, { transform: tr({ p: 1600, s: 1.0, ry: 0, rz: 3 }), opacity: 1 }],
-      [1350, { transform: tr({ p: 1600, s: 1.0, x: 60, ry: 55, rz: 0 }), opacity: 1 }],
-      [1650, { transform: tr({ p: 1600, s: 1.0, x: 120, ry: 84, rz: -3 }), opacity: 1 }],
-      [1950, { transform: tr({ p: 1600, s: 1.0, x: 20, ry: 15, rz: -1 }), opacity: 1 }],
-      [2150, { transform: tr({ p: 1600, s: 1.0, ry: 0 }), opacity: 1 }],
-      [T,    { transform: tr({ p: 1600, s: 1.0, ry: 0 }), opacity: 1 }],
+      [0,    { transform: tr({ p: 1600, s: 3.4, ry: -20, rz: -8 }), opacity: 0 }],
+      [100,  { transform: tr({ p: 1600, s: 3.0, ry: -10, rz: -6 }), opacity: 1 }],
+      [340,  { transform: tr({ p: 1600, s: 1.9, x: 20, ry: 0, rz: -3 }), opacity: 1 }, 'linear'],
+      // 1. Drehung: einmal komplett herum
+      [600,  { transform: tr({ p: 1600, s: 1.35, x: 120, ry: 90, rz: 0 }), opacity: 1 }, 'linear'],
+      [960,  { transform: tr({ p: 1600, s: 1.12, x: 30, ry: 180, rz: 2 }), opacity: 1 }, 'linear'],
+      [1100, { transform: tr({ p: 1600, s: 1.06, x: 60, ry: 270, rz: 1 }), opacity: 1 }, 'linear'],
+      [1240, { transform: tr({ p: 1600, s: 1.03, x: 10, ry: 360, rz: 0 }), opacity: 1 }, 'ease-out'],
+      // 2. Drehung: stoppt auf halber Strecke …
+      [1520, { transform: tr({ p: 1600, s: 1.0, x: 110, ry: 435, rz: -2 }), opacity: 1 }, 'ease-in-out'],
+      // … und dreht zurück
+      [1920, { transform: tr({ p: 1600, s: 1.0, x: 0, ry: 360, rz: 0 }), opacity: 1 }],
+      [T,    { transform: tr({ p: 1600, s: 1.0, ry: 360 }), opacity: 1 }],
     ]);
 
     // Goldene Füllung wischt von links herein
@@ -730,10 +785,10 @@ const Intro = (() => {
 
     // Vorderseite 2: Spielname – erscheint, wenn die Vorderseite wieder kommt (270°)
     kf(t2, [
-      [0,    { transform: tr({ s: 1.0, rz: -3 }), opacity: 0 }],
-      [F270 - 1, { transform: tr({ s: 1.0, rz: -3 }), opacity: 0 }, 'step-end'],
-      [F270, { transform: tr({ s: 1.0, rz: -3 }), opacity: 1 }],
-      [T,    { transform: tr({ s: 1.0, rz: -3 }), opacity: 1 }],
+      [0,    { transform: tr({ s: 1.0 }), opacity: 0 }],
+      [F270 - 1, { transform: tr({ s: 1.0 }), opacity: 0 }, 'step-end'],
+      [F270, { transform: tr({ s: 1.0 }), opacity: 1 }],
+      [T,    { transform: tr({ s: 1.0 }), opacity: 1 }],
     ]);
 
     anims.forEach(a => a.pause());
@@ -868,6 +923,7 @@ function renderSettings() {
   $('#setBg').value = state.settings.bg;
   $('#setVol').value = state.settings.vol;
   $('#setEnd').value = state.settings.introEnd;
+  $('#setAutoInfo').checked = state.settings.autoInfo !== false;
 }
 
 function renderAll() {
@@ -907,9 +963,14 @@ function bind() {
     inp.focus();
   });
   $('#btnBulk').addEventListener('click', () => {
-    const n = addGames($('#bulkText').value.split(/\r?\n/));
-    $('#bulkText').value = '';
-    toast(`${n} Spiel${n === 1 ? '' : 'e'} hinzugefügt.`);
+    if (importTable($('#bulkText').value)) $('#bulkText').value = '';
+  });
+  // Mehrzeiliges / Tab-getrenntes Einfügen direkt ins „Neues Spiel“-Feld → sofort übernehmen
+  $('#addName').addEventListener('paste', e => {
+    const text = e.clipboardData && e.clipboardData.getData('text/plain');
+    if (!text || !/[\t\n]/.test(text.replace(/\s+$/, ''))) return;
+    e.preventDefault();
+    importTable(text);
   });
   $('#btnExport').addEventListener('click', () => {
     const pool = state.pool.map(({ name, active, weight, fixed, notes }) => ({ name, active, weight, fixed, notes }));
@@ -950,6 +1011,7 @@ function bind() {
   $('#setBg').addEventListener('change', e => { state.settings.bg = e.target.value; save(); });
   $('#setVol').addEventListener('input', e => { state.settings.vol = +e.target.value; save(); });
   $('#setEnd').addEventListener('change', e => { state.settings.introEnd = e.target.value; save(); });
+  $('#setAutoInfo').addEventListener('change', e => { state.settings.autoInfo = e.target.checked; save(); });
   $('#btnTestIntro').addEventListener('click', () => {
     Intro.play(state.lastIntro || { t1: 'SPIEL 6', t2: 'Rocket League' }, { sound: true });
   });
