@@ -26,7 +26,7 @@ const defaultState = () => ({
   drawn: {},            // Spielnummer (bzw. 'S') -> Spiel-ID
   mbDone: {},           // Spielnummer -> Matchball bereits angekündigt
   lastIntro: null,      // zuletzt gezeigte Animation {t1, t2}
-  settings: { bg: 'dark', vol: 0.9, introEnd: 'zoom', autoInfo: true, v: 2 },
+  settings: { bg: 'dark', vol: 0.9, introEnd: 'zoom', autoInfo: true, speed: 0.85, v: 2 },
   pie: false,
   info: false,
 });
@@ -794,6 +794,8 @@ const Intro = (() => {
     anims.forEach(a => a.pause());
   }
 
+  function introSpeed() { const v = +state.settings.speed; return v >= 0.5 && v <= 1.5 ? v : 0.85; }
+
   function bgClass() { return 'bg-' + (state.settings.bg || 'dark'); }
 
   async function play(spec, { sound = true } = {}) {
@@ -809,7 +811,8 @@ const Intro = (() => {
     audio.muted = !sound;
     const p = audio.play();
     if (p && p.catch) p.catch(() => {});
-    anims.forEach(a => { a.currentTime = 0; a.play(); });
+    const rate = introSpeed();
+    anims.forEach(a => { a.playbackRate = rate; a.currentTime = 0; a.play(); });
     cancelAnimationFrame(raf);
     const tick = () => {
       const t = anims[0] ? anims[0].currentTime : T;
@@ -835,7 +838,7 @@ const Intro = (() => {
     if (el.hidden) return;
     if (cmd === 'continue' && held) {
       held = false;
-      anims.forEach(a => { a.currentTime = ZOOM_START - 50; a.play(); });
+      anims.forEach(a => { a.playbackRate = introSpeed(); a.currentTime = ZOOM_START - 50; a.play(); });
     } else if (cmd === 'skip') {
       close();
     }
@@ -924,6 +927,8 @@ function renderSettings() {
   $('#setVol').value = state.settings.vol;
   $('#setEnd').value = state.settings.introEnd;
   $('#setAutoInfo').checked = state.settings.autoInfo !== false;
+  $('#setSpeed').value = state.settings.speed || 0.85;
+  $('#speedVal').textContent = Math.round((state.settings.speed || 0.85) * 100) + ' %';
 }
 
 function renderAll() {
@@ -1011,6 +1016,7 @@ function bind() {
   $('#setBg').addEventListener('change', e => { state.settings.bg = e.target.value; save(); });
   $('#setVol').addEventListener('input', e => { state.settings.vol = +e.target.value; save(); });
   $('#setEnd').addEventListener('change', e => { state.settings.introEnd = e.target.value; save(); });
+  $('#setSpeed').addEventListener('input', e => { state.settings.speed = +e.target.value; $('#speedVal').textContent = Math.round(state.settings.speed * 100) + ' %'; save(); });
   $('#setAutoInfo').addEventListener('change', e => { state.settings.autoInfo = e.target.checked; save(); });
   $('#btnTestIntro').addEventListener('click', () => {
     Intro.play(state.lastIntro || { t1: 'SPIEL 6', t2: 'Rocket League' }, { sound: true });

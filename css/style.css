@@ -600,3 +600,4 @@ button.mb-btn {
 .bulk-help { font-size: 13px; line-height: 1.5; margin: 8px 0 0; }
 label.check { display: flex; align-items: center; gap: 8px; margin: 14px 0 12px; cursor: pointer; }
 label.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.range-hint { font-size: 12px; margin-top: 4px; }

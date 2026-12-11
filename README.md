@@ -66,3 +66,6 @@ Abschaltbar unter **⚙ Einstellungen → Spiel-Animation**.
 
 ### Bedienleiste
 Rechts oben: 🖥 Zuschauerfenster, ⤢ Präsentationsmodus (Beschriftung beim Drüberfahren) und ⚙ Einstellungen.
+
+### Tempo der Animation
+Unter **⚙ Einstellungen → Spiel-Animation** einstellbar (Standard 85 %, 100 % = wie im Originalvideo).
