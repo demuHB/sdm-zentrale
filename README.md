@@ -69,3 +69,15 @@ Rechts oben: 🖥 Zuschauerfenster, ⤢ Präsentationsmodus (Beschriftung beim D
 
 ### Tempo der Animation
 Unter **⚙ Einstellungen → Spiel-Animation** einstellbar (Standard 85 %, 100 % = wie im Originalvideo).
+
+### Anmerkungen formatieren & Links
+Unter **Spielauswahl → 📝** gibt es über dem Textfeld eine kleine Werkzeugleiste:
+**F** (fett, Strg+B), *K* (kursiv, Strg+I), U (unterstrichen, Strg+U), • Liste, 1. Liste,
+Farbpunkte (Textfarbe), 🔗 Link (Strg+K) und ✖ Format (Formatierung entfernen).
+Text erst markieren, dann den Knopf drücken.
+
+Im Infos-Fenster sind Links klickbar und öffnen sich in einem neuen Tab. Adressen wie `https://…`
+oder `www.…` werden auch ohne den Link-Knopf automatisch klickbar.
+Windows-Pfade wie `B:\!My Apps\transfertheater` kann ein Browser aus Sicherheitsgründen nicht öffnen.
+Ein Klick darauf **kopiert den Pfad** – dann im Explorer in die Adresszeile einfügen.
+

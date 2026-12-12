@@ -6,3 +6,5 @@
 @font-face{font-family:'Saira Extra Condensed';font-weight:500;font-style:normal;font-display:block;src:url('../assets/fonts/SairaExtraCondensed-500.woff2') format('woff2');}
 @font-face{font-family:'Share Tech';font-weight:400;font-style:normal;font-display:block;src:url('../assets/fonts/ShareTech-400.woff2') format('woff2');}
 @font-face{font-family:'Saira Extra Condensed';font-weight:800;font-style:normal;font-display:block;src:url('../assets/fonts/SairaExtraCondensed-800.woff2') format('woff2');}
+@font-face{font-family:'Open Sans';font-weight:300 700;font-style:normal;font-display:block;src:url('../assets/fonts/OpenSans-var.woff2') format('woff2');}
+@font-face{font-family:'Open Sans';font-weight:300 800;font-style:italic;font-display:block;src:url('../assets/fonts/OpenSans-var-italic.woff2') format('woff2');}

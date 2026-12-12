@@ -31,6 +31,104 @@ const defaultState = () => ({
   info: false,
 });
 
+/* ---------------------------------------------------------
+   Anmerkungen: formatierter Text (fett, kursiv, unterstrichen, Farbe, Listen, Links)
+   --------------------------------------------------------- */
+const NOTE_COLORS = [
+  ['#fbe266', 'Gold'], ['#ff6b5b', 'Rot'], ['#6ee07a', 'Grün'],
+  ['#6cb8ff', 'Blau'], ['#ffa23a', 'Orange'], ['#c792ff', 'Lila'], ['#9a9a9a', 'Grau'],
+];
+const TAG_MAP = { B: 'b', STRONG: 'b', I: 'i', EM: 'i', U: 'u', S: 's', STRIKE: 's', UL: 'ul', OL: 'ol', LI: 'li',
+  BR: 'br', DIV: 'div', P: 'div', H1: 'div', H2: 'div', H3: 'div', A: 'a', SPAN: 'span', FONT: 'span' };
+const DROP_TAGS = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'META', 'LINK', 'TITLE', 'HEAD']);
+const safeColor = c => c && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]{3,20})$/i.test(c.trim()) ? c.trim() : '';
+const safeHref = h => {
+  h = String(h || '').trim();
+  if (/^(https?:|mailto:)/i.test(h)) return h;
+  if (/^www\./i.test(h)) return 'https://' + h;
+  return '';
+};
+
+function textToHtml(t) {
+  return esc(String(t || '')).replace(/\r\n?/g, '\n').replace(/\n/g, '<br>');
+}
+
+function cleanHtml(html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = String(html || '');
+  const out = document.createElement('div');
+  const walk = (src, dst) => {
+    src.childNodes.forEach(n => {
+      if (n.nodeType === 3) { dst.appendChild(document.createTextNode(n.nodeValue)); return; }
+      if (n.nodeType !== 1 || DROP_TAGS.has(n.tagName)) return;
+      const tag = TAG_MAP[n.tagName];
+      const st = n.style || {};
+      // Formatierung aus style-Attributen (z. B. beim Einfügen aus Word/Google Docs)
+      let target = dst;
+      const wrap = t => { const w = document.createElement(t); target.appendChild(w); target = w; };
+      if (!tag) { walk(n, dst); return; }
+      if (tag === 'br') { dst.appendChild(document.createElement('br')); return; }
+      if (tag === 'a') {
+        const href = safeHref(n.getAttribute('href'));
+        if (!href) { walk(n, dst); return; }
+        const a = document.createElement('a');
+        a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        dst.appendChild(a); walk(n, a); return;
+      }
+      if (tag === 'span') {
+        const color = safeColor(n.tagName === 'FONT' ? n.getAttribute('color') : st.color);
+        if (/^(bold|[6-9]00)$/.test(st.fontWeight || '')) wrap('b');
+        if (st.fontStyle === 'italic') wrap('i');
+        if (/underline/.test(st.textDecoration || st.textDecorationLine || '')) wrap('u');
+        if (color) { const sp = document.createElement('span'); sp.style.color = color; target.appendChild(sp); target = sp; }
+        walk(n, target); return;
+      }
+      const el = document.createElement(tag);
+      dst.appendChild(el);
+      walk(n, el);
+    });
+  };
+  walk(tpl.content, out);
+  // leere Hüllen entfernen
+  out.querySelectorAll('b,i,u,s,span').forEach(e => { if (!e.textContent && !e.querySelector('br')) e.remove(); });
+  let h = out.innerHTML;
+  h = h.replace(/(<br>|<div><br><\/div>|\s)+$/g, '');
+  return h;
+}
+
+function notesText(html) {
+  const d = document.createElement('div');
+  d.innerHTML = String(html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|li)>/gi, '\n');
+  return d.textContent.replace(/\u00a0/g, ' ').trim();
+}
+
+// URLs, www-Adressen und Windows-Pfade in Textknoten klickbar machen
+const LINK_RE = /(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]'])|(www\.[^\s<>"]+[^\s<>".,;:!?)\]'])|([A-Za-z]:\\[^\n<>"|?*]*[^\s<>"|?*.,;:!)])|(\\\\[^\s\\]+\\[^\n<>"|?*]*[^\s<>"|?*.,;:!)])/g;
+function linkify(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) if (!walker.currentNode.parentElement.closest('a')) nodes.push(walker.currentNode);
+  nodes.forEach(tn => {
+    const txt = tn.nodeValue;
+    LINK_RE.lastIndex = 0;
+    if (!LINK_RE.test(txt)) return;
+    LINK_RE.lastIndex = 0;
+    const frag = document.createDocumentFragment();
+    let last = 0, m;
+    while ((m = LINK_RE.exec(txt))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(txt.slice(last, m.index)));
+      const a = document.createElement('a');
+      a.textContent = m[0];
+      if (m[1] || m[2]) { a.href = safeHref(m[0]); a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      else { a.href = '#'; a.className = 'path'; a.dataset.path = m[0]; a.title = 'Klicken = Pfad kopieren (im Explorer einfügen)'; }
+      frag.appendChild(a);
+      last = m.index + m[0].length;
+    }
+    if (last < txt.length) frag.appendChild(document.createTextNode(txt.slice(last)));
+    tn.replaceWith(frag);
+  });
+}
+
 let state = load();
 
 function load() {
@@ -54,9 +152,11 @@ function normGame(g) {
     active: g.active !== false,
     weight: Number.isFinite(+g.weight) && g.weight !== '' && g.weight !== null ? Math.max(0, +g.weight) : 1,
     fixed: g.fixed === undefined || g.fixed === null || g.fixed === '' ? '' : String(g.fixed),
-    notes: g.notes || '',
+    notes: g.notesFmt === 'html' ? cleanHtml(g.notes || '') : textToHtml(g.notes || ''),
+    notesFmt: 'html',
   };
 }
+
 function save() {
   localStorage.setItem(STORE_KEY, JSON.stringify(state));
   bc && bc.postMessage({ type: 'state' });
@@ -288,10 +388,11 @@ function renderInfo() {
       ? '<span class="pie-n">Stechen</span>'
       : `Spiel <span class="pie-n">${cur.key}</span>`;
     $('#infoName').textContent = cur.game.name;
-    const txt = cur.game.notes.trim();
+    const txt = notesText(cur.game.notes);
     const box = $('#infoText');
     box.classList.toggle('empty', !txt);
-    box.textContent = txt || 'Keine Anmerkungen eingetragen.';
+    if (txt) { box.innerHTML = cleanHtml(cur.game.notes); linkify(box); }
+    else box.textContent = 'Keine Anmerkungen eingetragen.';
     // Schriftgröße nach Textmenge
     const len = txt.length;
     box.style.fontSize = (len < 120 ? 40 : len < 300 ? 34 : len < 600 ? 28 : len < 1000 ? 23 : 19) + 'px';
@@ -374,6 +475,65 @@ function fixedOptions(sel) {
 }
 
 const openNotes = new Set();
+function bindNotesEditor(ed, li, g) {
+  const commit = () => {
+    g.notes = cleanHtml(ed.innerHTML);
+    g.notesFmt = 'html';
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    const has = !!notesText(g.notes);
+    const nb = $('.notes-btn', li);
+    nb.classList.toggle('has', has);
+    nb.textContent = has ? '📝' : '📝 +';
+    ed.classList.toggle('is-empty', !notesText(ed.innerHTML));
+    clearTimeout(ed._t); ed._t = setTimeout(() => { save(); renderInfo(); }, 400);
+  };
+  ed.classList.toggle('is-empty', !notesText(ed.innerHTML));
+  ed.addEventListener('input', commit);
+  ed.addEventListener('blur', () => { ed.innerHTML = cleanHtml(ed.innerHTML); commit(); });
+  // Einfügen: Formatierung behalten, aber bereinigen
+  ed.addEventListener('paste', e => {
+    const cd = e.clipboardData; if (!cd) return;
+    e.preventDefault();
+    const html = cd.getData('text/html');
+    const clean = html ? cleanHtml(html.replace(/^[\s\S]*<!--StartFragment-->|<!--EndFragment-->[\s\S]*$/g, '')) : textToHtml(cd.getData('text/plain'));
+    document.execCommand('insertHTML', false, clean);
+  });
+  // Strg+K = Link
+  ed.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); notesCmd(ed, 'link'); commit(); }
+  });
+  const tools = $('.ntools', li);
+  tools.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); }); // Markierung behalten
+  tools.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    e.stopPropagation();
+    if (b.dataset.color) notesCmd(ed, 'color', b.dataset.color);
+    else notesCmd(ed, b.dataset.cmd);
+    commit();
+  });
+}
+
+function notesCmd(ed, cmd, val) {
+  ed.focus();
+  document.execCommand('styleWithCSS', false, false);
+  if (cmd === 'link') {
+    const sel = window.getSelection();
+    const selected = sel && String(sel);
+    const url = prompt('Link-Adresse (https://…):', /^(https?:|www\.)/i.test(selected || '') ? selected : 'https://');
+    const href = safeHref(url);
+    if (!href) { if (url && url !== 'https://') toast('Nur Web-Links (https://…) oder mailto: sind möglich.'); return; }
+    if (selected) document.execCommand('createLink', false, href);
+    else document.execCommand('insertHTML', false, `<a href="${esc(href)}">${esc(url)}</a>&nbsp;`);
+  } else if (cmd === 'color') {
+    document.execCommand('foreColor', false, val);
+  } else if (cmd === 'removeFormat') {
+    document.execCommand('removeFormat');
+    document.execCommand('unlink');
+  } else {
+    document.execCommand(cmd);
+  }
+}
+
 function renderGames() {
   const a = analysis();
   const used = usedMap();
@@ -399,7 +559,7 @@ function renderGames() {
     if (!g.active && !g.fixed) li.classList.add('inactive');
     const ch = plan && !u ? chanceOf(g, plan) : 0;
     const pct = ch ? (ch >= 0.995 ? '100 %' : ch < 0.001 ? '<0,1 %' : (ch * 100).toFixed(ch < 0.1 ? 1 : 0).replace('.', ',') + ' %') : '–';
-    const hasNotes = !!g.notes.trim();
+    const hasNotes = !!notesText(g.notes);
     const conflict = g.fixed && !u && fixCount[g.fixed] > 1;
     li.innerHTML = `
       <div class="grow">
@@ -419,7 +579,22 @@ function renderGames() {
         ? `<button class="small" data-act="release" title="Zurück in den Topf">↺</button>`
         : `<button class="small" data-act="pick" title="Ohne Zufall als ${a.finished ? 'nächstes Spiel' : gameLabel(a.next)} präsentieren" ${a.finished ? 'disabled' : ''}>▶</button>`}
       <button class="small" data-act="del" title="Löschen">✕</button>
-      ${openNotes.has(g.id) ? `<textarea class="gnotes" rows="4" placeholder="Regeln, Ablauf, technische Notizen … (wird auf dem Scoreboard über „📝 Infos“ angezeigt)">${esc(g.notes)}</textarea>` : ''}`;
+      ${openNotes.has(g.id) ? `<div class="notes-editor">
+        <div class="ntools">
+          <button type="button" class="small" data-cmd="bold" title="Fett (Strg+B)"><b>F</b></button>
+          <button type="button" class="small" data-cmd="italic" title="Kursiv (Strg+I)"><i>K</i></button>
+          <button type="button" class="small" data-cmd="underline" title="Unterstrichen (Strg+U)"><u>U</u></button>
+          <span class="nsep"></span>
+          <button type="button" class="small" data-cmd="insertUnorderedList" title="Aufzählung">• Liste</button>
+          <button type="button" class="small" data-cmd="insertOrderedList" title="Nummerierte Liste">1. Liste</button>
+          <span class="nsep"></span>
+          ${NOTE_COLORS.map(([c, n]) => `<button type="button" class="swatch" data-color="${c}" title="Textfarbe ${n}" style="--c:${c}"></button>`).join('')}
+          <span class="nsep"></span>
+          <button type="button" class="small" data-cmd="link" title="Markierten Text verlinken">🔗 Link</button>
+          <button type="button" class="small" data-cmd="removeFormat" title="Formatierung des markierten Texts entfernen">✖ Format</button>
+        </div>
+        <div class="gnotes" contenteditable="true" spellcheck="true" data-placeholder="Regeln, Ablauf, technische Notizen … (wird auf dem Scoreboard über „📝 Infos“ angezeigt). Links (https://…) werden automatisch klickbar.">${cleanHtml(g.notes)}</div>
+      </div>` : ''}`;
 
     $('.gname', li).addEventListener('change', e => { g.name = e.target.value.trim() || g.name; save(); renderAll(); });
     $('.gweight', li).addEventListener('change', e => {
@@ -429,16 +604,7 @@ function renderGames() {
     $('.gfixed', li).addEventListener('change', e => { g.fixed = e.target.value; save(); renderAll(); });
     $('.chk input', li).addEventListener('change', e => { g.active = e.target.checked; save(); renderAll(); });
     const ta = $('.gnotes', li);
-    if (ta) {
-      ta.addEventListener('input', e => {
-        g.notes = e.target.value;
-        localStorage.setItem(STORE_KEY, JSON.stringify(state));
-        const nb = $('.notes-btn', li);
-        nb.classList.toggle('has', !!g.notes.trim());
-        nb.textContent = g.notes.trim() ? '📝' : '📝 +';
-        clearTimeout(ta._t); ta._t = setTimeout(() => { save(); renderInfo(); }, 400);
-      });
-    }
+    if (ta) bindNotesEditor(ta, li, g);
     li.addEventListener('click', e => {
       const act = e.target.dataset && e.target.dataset.act;
       if (act === 'del') {
@@ -462,7 +628,7 @@ function renderGames() {
   });
   if (focusSel) {
     const el = $(`li[data-id="${focusSel.id}"] .${focusSel.cls.split(' ')[0]}`);
-    if (el) { el.focus(); try { el.setSelectionRange(focusSel.pos, focusSel.pos); } catch (e) { /* */ } }
+    if (el) { el.focus(); try { if (el.setSelectionRange) el.setSelectionRange(focusSel.pos, focusSel.pos); } catch (e) { /* */ } }
   }
 
   // Kopfbereich
@@ -584,7 +750,7 @@ function assignAndPresent(g) {
   state.drawn[a.next] = g.id;
   state.pie = false;
   // Anmerkungen automatisch öffnen (erscheinen, sobald die Animation vorbei ist)
-  state.info = state.settings.autoInfo !== false && !!String(g.notes || '').trim();
+  state.info = state.settings.autoInfo !== false && !!notesText(g.notes);
   save(); renderAll();
   present({ t1: a.next === STECHEN ? 'STECHEN' : `SPIEL ${a.next}`, t2: g.name });
 }
@@ -951,7 +1117,21 @@ function bind() {
   $('#btnPie').addEventListener('click', () => togglePie());
   $('#btnInfo').addEventListener('click', () => toggleInfo());
   $('#pieOverlay').addEventListener('click', () => togglePie(false));
-  $('#infoOverlay').addEventListener('click', () => toggleInfo(false));
+  $('#infoOverlay').addEventListener('click', e => {
+    const a = e.target.closest('a');
+    if (a) {
+      e.stopPropagation();
+      if (a.classList.contains('path')) {
+        e.preventDefault();
+        const p = a.dataset.path;
+        (navigator.clipboard ? navigator.clipboard.writeText(p) : Promise.reject())
+          .then(() => toast('Pfad kopiert – im Explorer in die Adresszeile einfügen.'))
+          .catch(() => toast('Pfad: ' + p));
+      }
+      return;
+    }
+    toggleInfo(false);
+  });
   $('#btnDraw').addEventListener('click', drawGame);
   $('#btnDraw2').addEventListener('click', drawGame);
   $('#btnReplay').addEventListener('click', () => { if (state.lastIntro) present(state.lastIntro); });
@@ -978,7 +1158,7 @@ function bind() {
     importTable(text);
   });
   $('#btnExport').addEventListener('click', () => {
-    const pool = state.pool.map(({ name, active, weight, fixed, notes }) => ({ name, active, weight, fixed, notes }));
+    const pool = state.pool.map(({ name, active, weight, fixed, notes, notesFmt }) => ({ name, active, weight, fixed, notes, notesFmt }));
     const blob = new Blob([JSON.stringify({ pool }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -1030,7 +1210,7 @@ function bind() {
   });
 
   document.addEventListener('keydown', e => {
-    if (e.target.matches('input, textarea, select')) return;
+    if (e.target.matches('input, textarea, select') || e.target.isContentEditable) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (Intro.isOpen()) {
       if (e.key === 'Escape') { Intro.close(); bc && bc.postMessage({ type: 'introCmd', cmd: 'skip' }); }

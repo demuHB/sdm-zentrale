@@ -281,13 +281,13 @@ body.present .board, body.display .board { box-shadow: none; }
 .bulk summary { cursor: pointer; font-size: 13px; }
 .bulk textarea { margin: 8px 0; resize: vertical; }
 .game-list { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.game-list li {
+.game-list > li {
   display: flex; align-items: center; gap: 10px;
   background: #181a1f; border: 1px solid #2c2f38; border-radius: 10px; padding: 6px 8px 6px 12px;
 }
-.game-list li.used { opacity: .6; }
-.game-list li.used .gname { text-decoration: line-through; text-decoration-color: #fff6; }
-.game-list li.inactive .gname { color: var(--ui-muted); }
+.game-list > li.used { opacity: .6; }
+.game-list > li.used .gname { text-decoration: line-through; text-decoration-color: #fff6; }
+.game-list > li.inactive .gname { color: var(--ui-muted); }
 .game-list .gname { flex: 1; background: transparent; border: 1px solid transparent; padding: 6px 8px; }
 .game-list .gname:hover { border-color: #3b3f4a; }
 .game-list .tag {
@@ -565,7 +565,7 @@ input[type=range] { accent-color: var(--accent); margin-top: 10px; }
   color: var(--gold-2); text-transform: uppercase; overflow-wrap: anywhere;
 }
 .info-text {
-  padding: 26px 36px 32px; overflow: auto; white-space: pre-wrap; line-height: 1.35;
+  padding: 26px 36px 32px; overflow: auto; white-space: normal; overflow-wrap: anywhere; line-height: 1.35;
   font-family: "Open Sans", system-ui, sans-serif; font-weight: 600;
 }
 .info-text.empty { color: #9a9a9a; font-style: italic; }
@@ -581,7 +581,7 @@ button.mb-btn {
 /* ---------- Spieleliste: Gewicht / Fest auf / Anmerkungen ---------- */
 .pool-help { font-size: 13px; line-height: 1.5; margin: 12px 0 0; }
 .warn { color: #ff8a65; font-weight: 600; }
-.game-list li { flex-wrap: wrap; row-gap: 6px; }
+.game-list > li { flex-wrap: wrap; row-gap: 6px; }
 .game-list .grow { flex: 1 1 200px; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .game-list .grow .gname { min-width: 0; }
 .game-list .fld { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ui-muted); white-space: nowrap; }
@@ -594,10 +594,41 @@ button.mb-btn {
 .game-list .notes-btn { opacity: .55; }
 .game-list .notes-btn.has { opacity: 1; border-color: var(--gold-3); }
 .game-list .notes-btn.open { background: #3a3220; }
-.game-list .gnotes { flex: 1 1 100%; resize: vertical; min-height: 90px; font-size: 14px; line-height: 1.4; }
 .game-list input:disabled, .game-list select:disabled { opacity: .45; }
 
 .bulk-help { font-size: 13px; line-height: 1.5; margin: 8px 0 0; }
 label.check { display: flex; align-items: center; gap: 8px; margin: 14px 0 12px; cursor: pointer; }
 label.check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .range-hint { font-size: 12px; margin-top: 4px; }
+
+/* ---------- Formatierte Anmerkungen ---------- */
+.info-text b, .gnotes b { font-weight: 800; }
+.info-text ul, .info-text ol { margin: .2em 0 .3em; padding-left: 1.4em; }
+.info-text li { margin: .12em 0; }
+.info-text li::marker { color: var(--gold-2); }
+.info-text a { color: var(--gold-2); text-decoration: underline; text-underline-offset: .12em; cursor: pointer; }
+.info-text a:hover { color: #fff; }
+.info-text a.path { text-decoration-style: dashed; cursor: copy; }
+
+.game-list .notes-editor { flex: 1 1 100%; display: flex; flex-direction: column; gap: 6px; }
+.ntools { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.ntools button.small { padding: 4px 9px; min-width: 30px; }
+.nsep { width: 1px; height: 20px; background: var(--ui-line, #3a3a42); margin: 0 3px; }
+.swatch {
+  width: 20px; height: 20px; padding: 0; border-radius: 50%; cursor: pointer;
+  background: var(--c); border: 2px solid #0008; box-shadow: 0 0 0 1px #fff3;
+}
+.swatch:hover { transform: scale(1.15); box-shadow: 0 0 0 2px #fff8; }
+.game-list .gnotes {
+  min-height: 90px; max-height: 360px; overflow: auto; resize: vertical;
+  padding: 9px 12px; font-size: 14px; line-height: 1.45;
+  background: #0f0f13; color: #eee; border: 1px solid #3a3a42; border-radius: 8px;
+  outline: none; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text;
+}
+.game-list .gnotes:focus { border-color: var(--gold-3); box-shadow: 0 0 0 2px #f6c34a33; }
+.game-list .gnotes.is-empty::before { content: attr(data-placeholder); color: #777; pointer-events: none; }
+.game-list .gnotes ul, .game-list .gnotes ol { margin: 2px 0; padding-left: 1.5em; }
+.game-list .gnotes ul { list-style: disc; }
+.game-list .gnotes ol { list-style: decimal; }
+.game-list .gnotes a { color: var(--gold-2); text-decoration: underline; }
+.game-list .gnotes li { display: list-item; margin: 1px 0; }
