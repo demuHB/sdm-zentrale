@@ -1,6 +1,6 @@
 # SDM Zentrale – Showsteuerung für „Schlag den Mulert“
 
-Browser-App für unsere Show **„Schlag den Mulert“** (angelehnt an „Schlag den Raab“, mit 20 Spielen).
+Browser-App für unsere Show **„Schlag den Mulert“** (angelehnt an „Schlag den Raab“, mit 20 oder 15 Spielen).
 Reines HTML/CSS/JavaScript – keine Installation, kein Server, keine Internetverbindung nötig.
 
 **Live:** https://demuhb.github.io/sdm-zentrale/
@@ -9,11 +9,11 @@ Reines HTML/CSS/JavaScript – keine Installation, kein Server, keine Internetve
 
 ### Scoreboard
 - Klick auf **„Dennis gewinnt“ / „Daniel gewinnt“** (oder Tasten `←` / `→`) – das Spiel wird gewertet.
-- Punkte steigen wie bei Raab: Spiel 1 = 1 Punkt … Spiel 20 = 20 Punkte (insgesamt 210).
+- Punkte steigen wie bei Raab: Spiel 1 = 1 Punkt … Spiel 20 = 20 Punkte (insgesamt 210, bei 15 Spielen 120).
 - Die Kachel des aktuellen Spiels leuchtet oben golden.
 - **Matchball** wird angezeigt, sobald ein Kandidat mit dem nächsten Spiel uneinholbar vorne wäre.
   Dann wird aus „Auslosen“ der Button **„🔥 Matchball“**: Er spielt die Animation mit „MATCHBALL“ – erst danach kann das Matchball-Spiel ausgelost werden.
-- **Stechen**: Bei Gleichstand nach Spiel 20 kann ein Stechen-Spiel ausgelost werden (Animation zeigt „STECHEN“ + Spielname). Der Gewinner des Stechens gewinnt die Show.
+- **Stechen**: Bei Gleichstand nach dem letzten Spiel (20 bzw. 15) kann ein Stechen-Spiel ausgelost werden (Animation zeigt „STECHEN“ + Spielname). Der Gewinner des Stechens gewinnt die Show.
 - **Sieg** wird angezeigt, sobald die Show entschieden ist.
 - **Infos** (`I`): zeigt die Anmerkungen (Regeln, Technik …) zum ausgelosten Spiel in einem Fenster über dem Scoreboard.
 - **Punkteverteilung** (`D`): Tortendiagramm „Nach X Spielen“ mit gespielten und offenen Punkten wird groß über dem Scoreboard eingeblendet.
@@ -80,4 +80,14 @@ Im Infos-Fenster sind Links klickbar und öffnen sich in einem neuen Tab. Adress
 oder `www.…` werden auch ohne den Link-Knopf automatisch klickbar.
 Windows-Pfade wie `B:\!My Apps\transfertheater` kann ein Browser aus Sicherheitsgründen nicht öffnen.
 Ein Klick darauf **kopiert den Pfad** – dann im Explorer in die Adresszeile einfügen.
+
+### Show mit 15 Spielen
+Unter **Einstellungen → Show → Anzahl Spiele** lässt sich zwischen **20 Spielen (210 Punkte)** und **15 Spielen (120 Punkte)** umschalten.
+Dann passt sich alles an:
+- Scoreboard: oben 8 + 7 Kacheln, unter den Namen je 3 Spalten × 5 Reihen.
+- Punkteverteilung (Tortendiagramm) mit 15 Stücken, offene Punkte von 120 aus.
+- Matchball, vorzeitiger Sieg (ab 61 Punkten uneinholbar) und Stechen bei Gleichstand nach Spiel 15.
+- „Fest auf“ bietet nur Spiel 1–15 an. Ist ein Spiel auf eine höhere Nummer festgelegt, steht das als Hinweis dabei.
+
+Umschalten während einer laufenden Show fragt nach. Wurden schon mehr Spiele gespielt, als die neue Länge erlaubt, wird das Umschalten abgelehnt.
 

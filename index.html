@@ -169,7 +169,15 @@
       </div>
       <div class="card">
         <h3>Show</h3>
-        <p class="muted">Der Spielstand wird automatisch im Browser gespeichert und übersteht ein Neuladen der Seite.</p>
+        <div class="grid2">
+          <label>Anzahl Spiele
+            <select id="setGames">
+              <option value="20">20 Spiele (210 Punkte)</option>
+              <option value="15">15 Spiele (120 Punkte)</option>
+            </select>
+          </label>
+        </div>
+        <p class="muted">Scoreboard, Punkteverteilung, Matchbälle und Stechen passen sich automatisch an. Der Spielstand wird automatisch im Browser gespeichert und übersteht ein Neuladen der Seite.</p>
         <div class="row-gap">
           <button id="btnResetShow" class="danger">Neue Show starten (Punkte &amp; Auslosungen löschen)</button>
         </div>

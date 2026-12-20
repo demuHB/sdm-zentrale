@@ -5,8 +5,9 @@
 (() => {
 'use strict';
 
-const GAMES = 20;
-const TOTAL = GAMES * (GAMES + 1) / 2;            // 210
+const GAME_MODES = [20, 15];                      // mögliche Show-Längen
+let GAMES = 20;                                   // aktuelle Show-Länge (aus den Einstellungen)
+let TOTAL = 210;                                  // Summe aller Punkte (20 → 210, 15 → 120)
 const STORE_KEY = 'sdm.state.v1';
 const STECHEN = 'S';                              // Schlüssel für das Stechen
 const IS_DISPLAY = new URLSearchParams(location.search).has('display');
@@ -26,7 +27,7 @@ const defaultState = () => ({
   drawn: {},            // Spielnummer (bzw. 'S') -> Spiel-ID
   mbDone: {},           // Spielnummer -> Matchball bereits angekündigt
   lastIntro: null,      // zuletzt gezeigte Animation {t1, t2}
-  settings: { bg: 'dark', vol: 0.9, introEnd: 'zoom', autoInfo: true, speed: 0.85, v: 2 },
+  settings: { bg: 'dark', vol: 0.9, introEnd: 'zoom', autoInfo: true, speed: 0.85, games: 20, v: 2 },
   pie: false,
   info: false,
 });
@@ -130,6 +131,14 @@ function linkify(root) {
 }
 
 let state = load();
+syncGames();
+
+// Spielanzahl aus den Einstellungen übernehmen (20 oder 15)
+function syncGames() {
+  const n = +state.settings.games;
+  GAMES = GAME_MODES.includes(n) ? n : 20;
+  TOTAL = GAMES * (GAMES + 1) / 2;
+}
 
 function load() {
   try {
@@ -236,40 +245,53 @@ window.addEventListener('resize', fitAll);
    Scoreboard aufbauen
    --------------------------------------------------------- */
 const topTiles = [];
+let lastRendered = null;   // für Animationen nur bei Änderungen
 const winTiles = [[], []];
 
 function buildBoard() {
   const top = $('#topTiles');
+  top.innerHTML = ''; topTiles.length = 0;
+  // Obere Leiste: 20 Spiele = 2 × 10, 15 Spiele = 8 + 7 (jeweils zentriert)
+  const perRow = GAMES === 15 ? 8 : 10;
   for (let i = 0; i < GAMES; i++) {
+    const row = i < perRow ? 0 : 1;
+    const inRow = row ? GAMES - perRow : perRow;
+    const col = row ? i - perRow : i;
+    const left0 = 637 - ((inRow - 1) * 80 + 70) / 2;
     const t = document.createElement('div');
     t.className = 'tile';
     t.textContent = i + 1;
-    t.style.left = (242 + (i % 10) * 80) + 'px';
-    t.style.top = (i < 10 ? 28 : 88) + 'px';
+    t.style.left = Math.round(left0 + col * 80) + 'px';
+    t.style.top = (row ? 88 : 28) + 'px';
     top.appendChild(t);
     topTiles.push(t);
   }
-  const cols = [[186, 277, 367, 458], [736, 827, 917, 1008]];
+  // Gewinn-Kacheln: 20 Spiele = 4 Spalten × 5 Reihen, 15 Spiele = 3 Spalten × 5 Reihen
+  const nCols = GAMES === 15 ? 3 : 4;
+  const centers = [360, 910];
   for (const p of [0, 1]) {
     const box = $('#wins' + p);
+    box.innerHTML = ''; winTiles[p].length = 0;
+    const start = centers[p] - ((nCols - 1) * 90.67 + 76) / 2;
     for (let i = 0; i < GAMES; i++) {
       const t = document.createElement('div');
       t.className = 'tile';
       t.textContent = i + 1;
-      t.style.left = cols[p][i % 4] + 'px';
-      t.style.top = (476 + Math.floor(i / 4) * 69.5) + 'px';
+      t.style.left = Math.round(start + (i % nCols) * 90.67) + 'px';
+      t.style.top = (476 + Math.floor(i / nCols) * 69.5) + 'px';
       box.appendChild(t);
       winTiles[p].push(t);
     }
   }
+  lastRendered = null;
 }
 
 function scoreHTML(n) {
   return String(n).split('').map(c => `<span class="d${c === '0' ? ' z' : ''}">${c}</span>`).join('');
 }
 
-let lastRendered = null;   // für Animationen nur bei Änderungen
 function renderBoard() {
+  if (topTiles.length !== GAMES) buildBoard();
   const a = analysis();
   const prevLen = lastRendered ? lastRendered.results.length : state.results.length;
   const prevScores = lastRendered ? lastRendered.s : a.s;
@@ -470,6 +492,7 @@ function chanceOf(g, plan) {
 function fixedOptions(sel) {
   let h = `<option value="">—</option>`;
   for (let i = 1; i <= GAMES; i++) h += `<option value="${i}" ${sel === String(i) ? 'selected' : ''}>Spiel ${i}</option>`;
+  if (sel && sel !== STECHEN && +sel > GAMES) h += `<option value="${sel}" selected>Spiel ${sel} (gibt es bei ${GAMES} Spielen nicht)</option>`;
   h += `<option value="${STECHEN}" ${sel === STECHEN ? 'selected' : ''}>Stechen</option>`;
   return h;
 }
@@ -1093,11 +1116,13 @@ function renderSettings() {
   $('#setVol').value = state.settings.vol;
   $('#setEnd').value = state.settings.introEnd;
   $('#setAutoInfo').checked = state.settings.autoInfo !== false;
+  $('#setGames').value = String(GAMES);
   $('#setSpeed').value = state.settings.speed || 0.85;
   $('#speedVal').textContent = Math.round((state.settings.speed || 0.85) * 100) + ' %';
 }
 
 function renderAll() {
+  syncGames();
   renderBoard();
   renderPie();
   renderInfo();
@@ -1197,6 +1222,27 @@ function bind() {
   $('#setVol').addEventListener('input', e => { state.settings.vol = +e.target.value; save(); });
   $('#setEnd').addEventListener('change', e => { state.settings.introEnd = e.target.value; save(); });
   $('#setSpeed').addEventListener('input', e => { state.settings.speed = +e.target.value; $('#speedVal').textContent = Math.round(state.settings.speed * 100) + ' %'; save(); });
+  $('#setGames').addEventListener('change', e => {
+    const n = +e.target.value;
+    if (n === GAMES) return;
+    const played = state.results.length;
+    if (played > n) {
+      toast(`Es wurden schon ${played} Spiele gespielt – das passt nicht in eine Show mit ${n} Spielen. Erst „Neue Show starten“ oder Spiele rückgängig machen.`);
+      e.target.value = String(GAMES); return;
+    }
+    const running = played > 0 || Object.keys(state.drawn).length > 0;
+    if (running && !confirm(`Die laufende Show auf ${n} Spiele umstellen?\nBisherige Ergebnisse bleiben stehen, Punkte, Matchbälle und Stechen werden neu berechnet.`)) {
+      e.target.value = String(GAMES); return;
+    }
+    state.settings.games = n;
+    if (state.tiebreak !== null && !(played === n)) state.tiebreak = null;
+    for (const k of Object.keys(state.drawn)) if (k !== STECHEN && +k > n) delete state.drawn[k];
+    for (const k of Object.keys(state.mbDone)) if (k !== STECHEN && +k > n) delete state.mbDone[k];
+    syncGames();
+    save(); renderAll();
+    const off = state.pool.filter(g => g.fixed && g.fixed !== STECHEN && +g.fixed > n).length;
+    toast(`Show auf ${n} Spiele umgestellt (${TOTAL} Punkte).` + (off ? ` Achtung: ${off} Spiel${off === 1 ? ' ist' : 'e sind'} auf eine Nummer über ${n} festgelegt.` : ''));
+  });
   $('#setAutoInfo').addEventListener('change', e => { state.settings.autoInfo = e.target.checked; save(); });
   $('#btnTestIntro').addEventListener('click', () => {
     Intro.play(state.lastIntro || { t1: 'SPIEL 6', t2: 'Rocket League' }, { sound: true });
