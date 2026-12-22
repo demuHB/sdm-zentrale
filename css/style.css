@@ -591,7 +591,7 @@ button.mb-btn {
 .game-list .fld.conflict select { border-color: #ff6a3d; box-shadow: 0 0 0 2px #ff6a3d55; }
 .game-list .chance { width: 58px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ui-muted); }
 .game-list .chance.sure { color: var(--gold-2); font-weight: 700; }
-.game-list .notes-btn { opacity: .55; }
+.game-list .notes-btn { opacity: .55; width: 38px; padding-left: 0; padding-right: 0; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
 .game-list .notes-btn.has { opacity: 1; border-color: var(--gold-3); }
 .game-list .notes-btn.open { background: #3a3220; }
 .game-list input:disabled, .game-list select:disabled { opacity: .45; }

@@ -506,7 +506,7 @@ function bindNotesEditor(ed, li, g) {
     const has = !!notesText(g.notes);
     const nb = $('.notes-btn', li);
     nb.classList.toggle('has', has);
-    nb.textContent = has ? '📝' : '📝 +';
+    nb.title = has ? 'Anmerkungen ansehen/bearbeiten' : 'Anmerkungen hinzufügen (Regeln, Technik …)';
     ed.classList.toggle('is-empty', !notesText(ed.innerHTML));
     clearTimeout(ed._t); ed._t = setTimeout(() => { save(); renderInfo(); }, 400);
   };
@@ -597,7 +597,7 @@ function renderGames() {
       </label>
       <span class="chance ${ch >= 0.995 ? 'sure' : ''}" title="Chance bei der nächsten Auslosung">${pct}</span>
       <label class="chk" title="Nimmt an der Zufallsauslosung teil"><input type="checkbox" ${g.active ? 'checked' : ''} ${g.fixed ? 'disabled' : ''}> im Topf</label>
-      <button class="small notes-btn ${hasNotes ? 'has' : ''} ${openNotes.has(g.id) ? 'open' : ''}" data-act="notes" title="Anmerkungen (Regeln, Technik …)">📝${hasNotes ? '' : ' +'}</button>
+      <button class="small notes-btn ${hasNotes ? 'has' : ''} ${openNotes.has(g.id) ? 'open' : ''}" data-act="notes" title="${hasNotes ? 'Anmerkungen ansehen/bearbeiten' : 'Anmerkungen hinzufügen (Regeln, Technik …)'}">📝</button>
       ${u
         ? `<button class="small" data-act="release" title="Zurück in den Topf">↺</button>`
         : `<button class="small" data-act="pick" title="Ohne Zufall als ${a.finished ? 'nächstes Spiel' : gameLabel(a.next)} präsentieren" ${a.finished ? 'disabled' : ''}>▶</button>`}
